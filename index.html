@@ -1,0 +1,1790 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atom Timeline Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=JetBrains+Mono:wght@500&family=Kalam:wght@400;700&display=swap">
+<style>
+/* Layout concept: a lab notebook. Graph-paper ground, ink stick figures, highlighter for what matters.
+   Charge colors never change: red = positive, blue = negative, gray = no charge. */
+:root{
+  --paper:#F3F6F9; --grid:#DEE6EE; --ink:#18212D; --soft:#586477; --card:#FFFFFF; --line:#C8D3DE;
+  --hl:#FFE14D; --hlink:#18212D; --plus:#D63E2C; --minus:#2A6FD4; --neutral:#7E8897; --gold:#B8871F;
+  --ok:#14915A; --bad:#C7362A; --scrim:rgba(24,33,45,.5);
+  --display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --hand:"Kalam","Comic Sans MS","Chalkboard SE",cursive;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0F141B; --grid:#18212C; --ink:#E6ECF3; --soft:#98A4B5; --card:#161E28; --line:#33414F;
+    --hl:#F2D33D; --hlink:#14191F; --plus:#FF6E5C; --minus:#5DA4FF; --neutral:#9AA4B2; --gold:#E2B54A;
+    --ok:#3CCB8A; --bad:#FF6E5C; --scrim:rgba(0,0,0,.62); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0F141B; --grid:#18212C; --ink:#E6ECF3; --soft:#98A4B5; --card:#161E28; --line:#33414F;
+  --hl:#F2D33D; --hlink:#14191F; --plus:#FF6E5C; --minus:#5DA4FF; --neutral:#9AA4B2; --gold:#E2B54A;
+  --ok:#3CCB8A; --bad:#FF6E5C; --scrim:rgba(0,0,0,.62); color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  background-color:var(--paper);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+  color:var(--ink); font:16px/1.5 var(--body);
+}
+.app{max-width:1240px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:14px 48px}
+.top{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;justify-content:space-between;padding-bottom:14px;border-bottom:2px solid var(--ink);margin-bottom:24px}
+.brand{display:flex;gap:12px;align-items:center;color:inherit;text-decoration:none}
+.brand svg{width:42px;height:42px;flex:none}
+.brand strong{font:800 1.45rem/1 var(--display);letter-spacing:-.01em;display:block}
+.brand span{font:1rem/1.3 var(--hand);color:var(--soft)}
+.key{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:.86rem;color:var(--soft)}
+.k{display:inline-block;width:13px;height:13px;border-radius:50%;margin-right:6px;vertical-align:-2px;border:1.5px solid var(--ink)}
+.k.plus{background:var(--plus)} .k.minus{background:var(--minus)} .k.neutral{background:var(--neutral)}
+
+/* home */
+.intro{display:grid;gap:12px}
+.intro h1{font:800 clamp(2rem,5.2vw,3.5rem)/1.02 var(--display);letter-spacing:-.02em;text-wrap:balance;max-width:17ch;margin:0}
+.intro h1 mark{background:none;color:inherit;padding:0}
+.intro p{max-width:64ch;color:var(--soft);font-size:1.06rem;margin:0}
+.timeline{list-style:none;padding:0;margin:30px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.station{min-width:0}
+.station button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;background:var(--card);border:2px solid var(--ink);border-radius:10px;padding:12px 14px 14px;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.station button:hover{transform:translate(-2px,-2px);box-shadow:4px 4px 0 var(--ink)}
+.station button:focus-visible{outline:3px solid var(--minus);outline-offset:3px}
+.station canvas{width:100%;aspect-ratio:240/130;display:block}
+.st-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font:500 .78rem/1.2 var(--mono);color:var(--soft)}
+.st-title{font:800 1.18rem/1.15 var(--display);text-wrap:balance}
+.st-who{font:1.02rem/1.25 var(--hand);color:var(--soft)}
+.st-status{margin-top:auto;padding-top:4px;font:700 .85rem var(--body)}
+.st-status.done{color:var(--ok)}
+.foot{margin-top:28px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:var(--soft);font-size:.92rem}
+.linkbtn{all:unset;cursor:pointer;text-decoration:underline;color:var(--soft)}
+.linkbtn:focus-visible{outline:2px solid var(--minus)}
+.allDone{font:1.2rem var(--hand);background:var(--card);border:2px dashed var(--ok);border-radius:10px;padding:10px 14px;margin:20px 0 0}
+
+/* level */
+.lvl-head{display:flex;align-items:center;gap:12px 18px;flex-wrap:wrap;margin-bottom:16px}
+.lvl-id{flex:1 1 300px;min-width:0}
+.lvl-id .yr{font:500 .85rem var(--mono);color:var(--soft)}
+.lvl-id h2{font:800 clamp(1.5rem,3.6vw,2.3rem)/1.05 var(--display);margin:2px 0 2px;text-wrap:balance;letter-spacing:-.01em}
+.lvl-id .whoLine{font:1.12rem/1.2 var(--hand)}
+.lvl-n{font:500 .85rem var(--mono);color:var(--soft)}
+.lvl-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-areas:"stage talk" "stage tasks" "ctrl tasks";grid-template-rows:auto 1fr auto;gap:16px 22px}
+.stage{position:relative;grid-area:stage;background:var(--card);border:2px solid var(--ink);border-radius:10px;overflow:hidden;align-self:start}
+#stage{display:block;width:100%;aspect-ratio:800/520;touch-action:none;cursor:crosshair}
+#stage:focus-visible{outline:3px solid var(--minus);outline-offset:-3px}
+.controls{grid-area:ctrl;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;min-height:46px;min-width:0}
+.talk{grid-area:talk;min-width:0}
+.portrait canvas{width:100%;aspect-ratio:320/170;display:block}
+.bubble{position:relative;background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:10px 14px 12px;margin-top:8px}
+.bubble::before{content:"";position:absolute;top:-10px;left:46px;width:16px;height:16px;background:var(--card);border-left:2px solid var(--ink);border-top:2px solid var(--ink);transform:rotate(45deg)}
+.who{font:700 .76rem var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--soft)}
+#say{font:1.13rem/1.38 var(--hand);margin:4px 0 0}
+#say strong{color:inherit}
+.tasks{grid-area:tasks;min-width:0}
+.tasks h3{font:700 .78rem var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--soft);margin:4px 0 10px}
+.tasks ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.tasks li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;line-height:1.35}
+.tasks li::before{content:"";width:18px;height:18px;border:2px solid var(--ink);border-radius:4px;margin-top:1px;box-sizing:border-box}
+.tasks li.done::before{content:"✓";background:var(--ok);border-color:var(--ok);color:var(--card);font:700 13px/15px var(--body);text-align:center}
+.tasks li.done span{color:var(--soft);text-decoration:line-through;text-decoration-thickness:1.5px}
+@media (max-width:900px){
+  .lvl-grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"talk" "stage" "ctrl" "tasks";grid-template-rows:auto}
+  .talk{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:center}
+  .bubble{margin-top:0}
+  .bubble::before{top:auto;bottom:22px;left:-10px;transform:rotate(-45deg)}
+  #say{font-size:1.04rem}
+}
+
+.btn{font:700 .98rem/1 var(--body);background:var(--ink);color:var(--paper);border:2px solid var(--ink);border-radius:8px;padding:11px 16px;cursor:pointer;box-shadow:3px 3px 0 var(--hl);transition:transform .1s,box-shadow .1s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--hl)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--hl)}
+.btn.ghost{background:var(--card);color:var(--ink);box-shadow:none}
+.btn.ghost[aria-pressed="true"]{background:var(--hl);color:var(--hlink)}
+.btn.sm{padding:8px 12px;font-size:.88rem}
+.btn.go{background:var(--hl);color:var(--hlink);box-shadow:3px 3px 0 var(--ink)}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none;box-shadow:none}
+.btn:focus-visible,.opt:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--minus);outline-offset:2px}
+.readout{font:500 .88rem var(--mono);color:var(--soft)}
+.rng{display:flex;align-items:center;gap:10px;font-weight:700;flex:1 1 280px;min-width:0;flex-wrap:wrap}
+.rng input{flex:1 1 140px;accent-color:var(--ink);min-width:0}
+.rng small{font:500 .8rem var(--mono);color:var(--soft);font-weight:500}
+select{font:inherit;padding:8px 10px;border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink)}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--ink)}
+.btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btnrow .lbl{font-weight:700;margin-right:4px}
+
+[hidden]{display:none!important}
+.stage-done{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:16px;background:color-mix(in srgb,var(--card) 82%,transparent);animation:doneIn .35s ease-out}
+.stage-done .done-big{font:800 clamp(2.6rem,9vw,5rem)/1 var(--display);margin:0;color:var(--ink)}
+.stage-done .btn{font-size:1.1rem;padding:14px 22px}
+@keyframes doneIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.stage-done{animation:none}}
+/* modal */
+.modal{position:fixed;inset:0;background:var(--scrim);display:grid;place-items:center;z-index:50;
+  padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.sheet{background:var(--card);border:2px solid var(--ink);border-radius:12px;box-shadow:6px 6px 0 var(--ink);width:min(800px,100%);max-height:100%;overflow:auto;padding:22px clamp(16px,3vw,28px)}
+.sheet.prompt{width:min(460px,100%);text-align:center;padding:26px clamp(18px,4vw,30px)}
+.sheet.prompt p.body{font-size:1.05rem;line-height:1.5;margin:0 0 20px}
+.sheet.prompt .btn.go{font-size:1.1rem;padding:14px 22px}
+.sheet.prompt .back{display:block;margin:14px auto 0;background:none;border:0;color:var(--soft);font:inherit;font-size:.9rem;text-decoration:underline;cursor:pointer}
+.eyebrow{font:500 .78rem/1.3 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--soft);margin:0 0 6px}
+.sheet h2{font:800 clamp(1.35rem,3vw,1.75rem)/1.15 var(--display);margin:0 0 14px;text-wrap:balance}
+.sheet h3{font:800 1.1rem/1.2 var(--display);margin:22px 0 10px}
+.sheet p{max-width:68ch}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;font:1rem/1.35 var(--body);padding:12px 14px;border:2px solid var(--ink);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer}
+.opt:hover{background:var(--paper)}
+.opt.right{background:color-mix(in srgb,var(--ok) 18%,var(--card));border-color:var(--ok)}
+.opt.wrong{background:color-mix(in srgb,var(--bad) 13%,var(--card));border-color:var(--bad)}
+.why{min-height:1.6em;font:1.1rem/1.4 var(--hand);margin:14px 0 0}
+.compare{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+.compare figure,.solo{margin:0;text-align:center;min-width:0}
+.compare canvas,.solo canvas{width:100%;max-width:280px;aspect-ratio:240/200;display:block;margin:0 auto}
+figcaption{font:1.02rem/1.25 var(--hand);color:var(--soft)}
+figcaption b{color:var(--ink)}
+.arrow{font:800 2.2rem var(--display);text-align:center}
+@media (max-width:560px){.compare{grid-template-columns:minmax(0,1fr)}.arrow{transform:rotate(90deg)}}
+.facts{padding-left:1.2em;display:grid;gap:6px;margin:10px 0 0}
+.chain{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.chain li{border:2px solid var(--ink);border-radius:8px;padding:10px 12px;background:var(--paper);min-width:0}
+.chain li:last-child{background:color-mix(in srgb,var(--hl) 38%,var(--card))}
+.chain-k{font:700 .74rem/1.2 var(--mono);text-transform:uppercase;letter-spacing:.05em;color:var(--soft)}
+.chain li:last-child .chain-k{color:var(--ink)}
+.chain p{margin:6px 0 0;font-size:.95rem;line-height:1.4}
+@media (max-width:780px){.chain{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){.chain{grid-template-columns:minmax(0,1fr)}}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:20px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header class="top">
+    <a class="brand" href="#timeline" aria-label="Atom Timeline Quest home">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="24" cy="24" rx="20" ry="8"/><ellipse cx="24" cy="24" rx="20" ry="8" transform="rotate(60 24 24)"/><ellipse cx="24" cy="24" rx="20" ry="8" transform="rotate(120 24 24)"/></g><circle cx="24" cy="24" r="4.5" fill="var(--plus)" stroke="currentColor" stroke-width="1.5"/></svg>
+      <div><strong>Atom Timeline Quest</strong><span>2,400 years of guessing what's inside</span></div>
+    </a>
+    <div class="key" aria-label="Color key"><span><i class="k plus"></i>positive (+)</span><span><i class="k minus"></i>negative (−)</span><span><i class="k neutral"></i>no charge</span></div>
+  </header>
+
+  <main>
+    <section id="home">
+      <div class="intro">
+        <h1>Nobody has ever <mark>seen</mark> inside an atom clearly. So how do we know what's there?</h1>
+        <p>Play through eight scientists, from ancient Greece to 1949. Each level is their experiment or idea. Finish one and you unlock their model of the atom, plus the evidence that made them change the model before it.</p>
+      </div>
+      <ol class="timeline" id="timeline"></ol>
+      <div id="allDone"></div>
+      <p class="foot"><span>Progress is saved in this browser.</span><button class="linkbtn" id="reset">Reset progress</button></p>
+    </section>
+
+    <section id="level" hidden>
+      <div class="lvl-head">
+        <button class="btn ghost sm" id="back">← Timeline</button>
+        <div class="lvl-id"><span class="yr" id="lvYear"></span><h2 id="lvTitle"></h2><div class="whoLine" id="lvWho"></div></div>
+        <span class="lvl-n" id="lvNum"></span>
+      </div>
+      <div class="lvl-grid">
+        <div class="stage"><canvas id="stage" tabindex="0" role="img" aria-label="Game area"></canvas></div>
+        <div class="controls" id="controls"></div>
+        <div class="talk">
+          <div class="portrait"><canvas id="portrait" aria-hidden="true"></canvas></div>
+          <div class="bubble"><span class="who" id="sayName"></span><p id="say" aria-live="polite"></p></div>
+        </div>
+        <div class="tasks"><h3>Your tasks</h3><ul id="tasks" aria-live="polite"></ul></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"></div></div>
+
+<script>
+(() => {
+'use strict';
+const W = 800, H = 520, TAU = Math.PI * 2;
+const $ = s => document.querySelector(s);
+const HAND = 'Kalam, "Comic Sans MS", "Chalkboard SE", cursive';
+const UIF = '"Atkinson Hyperlegible", system-ui, sans-serif';
+const MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
+const DISP = '"Bricolage Grotesque", system-ui, sans-serif';
+const now = () => performance.now() / 1000;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.4;
+function seeded(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ---------- theme colors ---------- */
+const C = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  ['paper','grid','ink','soft','card','line','hl','hlink','plus','minus','neutral','gold','ok','bad'].forEach(k => C[k] = cs.getPropertyValue('--' + k).trim());
+}
+readColors();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors); } catch (e) {}
+new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+
+/* ---------- drawing helpers ---------- */
+function T(ctx, s, x, y, o = {}) {
+  ctx.save();
+  ctx.font = `${o.w || 400} ${o.size || 18}px ${o.f || HAND}`;
+  ctx.fillStyle = o.c || C.ink; ctx.textAlign = o.a || 'left'; ctx.textBaseline = o.b || 'middle';
+  if (o.alpha != null) ctx.globalAlpha *= o.alpha;
+  ctx.fillText(s, x, y); ctx.restore();
+}
+function dot(ctx, x, y, r, fill, stroke, lw = 2) {
+  ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, TAU);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+function seg(ctx, x1, y1, x2, y2, c, lw = 2) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.stroke(); }
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+function box(ctx, x, y, w, h, r, fill, stroke, lw = 2) { rr(ctx, x, y, w, h, r); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); } }
+function withA(ctx, a, fn) { ctx.save(); ctx.globalAlpha *= a; fn(); ctx.restore(); }
+function particle(ctx, x, y, r, kind) {
+  const fill = kind === 'p' ? C.plus : kind === 'e' ? C.minus : C.neutral;
+  dot(ctx, x, y, r, fill, C.ink, Math.max(1, r * 0.14));
+  if (kind !== 'n' && r >= 5) T(ctx, kind === 'p' ? '+' : '−', x, y + r * 0.06, { size: r * 1.55, f: UIF, w: 700, c: C.card, a: 'center' });
+}
+function wl(nm) {
+  if (nm < 380 || nm > 780) return C.soft;
+  let r = 0, g = 0, b = 0;
+  if (nm < 440) { r = -(nm - 440) / 60; b = 1; }
+  else if (nm < 490) { g = (nm - 440) / 50; b = 1; }
+  else if (nm < 510) { g = 1; b = -(nm - 510) / 20; }
+  else if (nm < 580) { r = (nm - 510) / 70; g = 1; }
+  else if (nm < 645) { r = 1; g = -(nm - 645) / 65; }
+  else { r = 1; }
+  let f = 1; if (nm < 420) f = .35 + .65 * (nm - 380) / 40; else if (nm > 700) f = .35 + .65 * (780 - nm) / 80;
+  const c = v => Math.round(255 * Math.pow(v * f, .8));
+  return `rgb(${c(r)},${c(g)},${c(b)})`;
+}
+function arrowHead(ctx, x, y, ang, s, c) {
+  ctx.beginPath(); ctx.moveTo(x, y);
+  ctx.lineTo(x - Math.cos(ang - .45) * s, y - Math.sin(ang - .45) * s);
+  ctx.lineTo(x - Math.cos(ang + .45) * s, y - Math.sin(ang + .45) * s);
+  ctx.closePath(); ctx.fillStyle = c; ctx.fill();
+}
+
+/* ---------- stick figures ---------- */
+function stick(ctx, x, y, s, o = {}, t = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const ink = C.ink;
+  ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const L = (a, b, c, d) => { ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); };
+  const cheer = o.cheer || 0;
+  const jump = cheer ? -Math.abs(Math.sin(t * 9)) * 8 * cheer : 0;
+  ctx.translate(0, jump);
+  const bob = o.still ? 0 : Math.sin(t * 2.2 + (o.ph || 0)) * 1.3;
+  const hipY = -44, shY = -74 + bob, neckY = -80 + bob, hy = -95 + bob, hr = 13;
+  const st = o.walk ? Math.sin(t * 7) * 9 : 0;
+  L(0, hipY, -11 + st, 0); L(0, hipY, 11 - st, 0);
+  L(0, neckY, 0, hipY);
+  if (o.robe) {
+    ctx.beginPath(); ctx.moveTo(-4, neckY + 4); ctx.lineTo(-22, -8); ctx.lineTo(22, -8); ctx.lineTo(4, neckY + 4); ctx.closePath();
+    ctx.fillStyle = C.card; ctx.fill(); ctx.stroke(); ctx.lineWidth = 2; L(-3, neckY + 7, 13, -30); ctx.lineWidth = 3; ctx.fillStyle = ink;
+  }
+  if (o.dress) {
+    ctx.beginPath(); ctx.moveTo(-5, -62 + bob); ctx.lineTo(-21, -16); ctx.lineTo(21, -16); ctx.lineTo(5, -62 + bob); ctx.closePath();
+    ctx.fillStyle = C.card; ctx.fill(); ctx.stroke(); ctx.fillStyle = ink;
+  }
+  if (o.bow) { ctx.beginPath(); ctx.moveTo(0, neckY + 3); ctx.lineTo(-6, neckY); ctx.lineTo(-6, neckY + 6); ctx.closePath(); ctx.moveTo(0, neckY + 3); ctx.lineTo(6, neckY); ctx.lineTo(6, neckY + 6); ctx.closePath(); ctx.fill(); }
+  if (o.tie) { ctx.beginPath(); ctx.moveTo(0, neckY + 1); ctx.lineTo(-2.6, neckY + 5); ctx.lineTo(0, neckY + 16); ctx.lineTo(2.6, neckY + 5); ctx.closePath(); ctx.fill(); }
+  let aL = o.aL ?? -0.35, aR = o.aR ?? 0.35, bL = o.bL ?? -0.15, bR = o.bR ?? 0.15;
+  if (cheer) { aL = -2.6 + Math.sin(t * 9) * .2; aR = 2.6 - Math.sin(t * 9) * .2; bL = 0; bR = 0; }
+  const arm = (a, b) => { const ex = Math.sin(a) * 18, ey = shY + Math.cos(a) * 18, a2 = a + b; const hx = ex + Math.sin(a2) * 17, hy2 = ey + Math.cos(a2) * 17; L(0, shY, ex, ey); L(ex, ey, hx, hy2); return { x: hx, y: hy2 }; };
+  const hL = arm(aL, bL), hR = arm(aR, bR);
+  // head
+  ctx.beginPath(); ctx.arc(0, hy, hr, 0, TAU); ctx.fillStyle = C.card; ctx.fill(); ctx.stroke(); ctx.fillStyle = ink;
+  const f = (o.face || 0) * 4;
+  // hair
+  switch (o.hair) {
+    case 'curly': ctx.lineWidth = 2.2; for (let a = Math.PI * 1.05; a <= Math.PI * 1.96; a += .3) { ctx.beginPath(); ctx.arc(Math.cos(a) * (hr + 1), hy + Math.sin(a) * (hr + 1), 3.4, 0, TAU); ctx.stroke(); } ctx.lineWidth = 3; break;
+    case 'side': ctx.beginPath(); ctx.arc(0, hy, hr + .5, Math.PI * 1.02, Math.PI * 1.98); ctx.quadraticCurveTo(4, hy - 5, -hr + 1, hy - 2); ctx.closePath(); ctx.fill(); break;
+    case 'swept': ctx.beginPath(); ctx.arc(0, hy - 1, hr + 1.5, Math.PI * .98, Math.PI * 2.02); ctx.quadraticCurveTo(0, hy - 10, -hr - 1, hy - 1); ctx.closePath(); ctx.fill(); break;
+    case 'neat': ctx.beginPath(); ctx.arc(0, hy, hr + .5, Math.PI * 1.08, Math.PI * 1.92); ctx.quadraticCurveTo(0, hy - hr + 6, -hr + 1, hy - 5); ctx.closePath(); ctx.fill(); break;
+    case 'bald': ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(0, hy, hr + 1.5, Math.PI * .82, Math.PI * 1.12); ctx.stroke(); ctx.beginPath(); ctx.arc(0, hy, hr + 1.5, -Math.PI * .12, Math.PI * .18); ctx.stroke(); ctx.lineWidth = 3; break;
+    case 'bun': ctx.beginPath(); ctx.arc(0, hy, hr + .8, Math.PI * .95, Math.PI * 2.05); ctx.quadraticCurveTo(0, hy - 6, -hr - .5, hy + 1); ctx.closePath(); ctx.fill(); dot(ctx, 3, hy - hr - 5, 6, ink); break;
+  }
+  if (o.laurel) { ctx.fillStyle = C.ok; for (let a = Math.PI * 1.08; a <= Math.PI * 1.95; a += .2) { ctx.save(); ctx.translate(Math.cos(a) * (hr + 2), hy + Math.sin(a) * (hr + 2)); ctx.rotate(a + Math.PI / 2); ctx.beginPath(); ctx.ellipse(0, 0, 2.2, 4.4, 0, 0, TAU); ctx.fill(); ctx.restore(); } ctx.fillStyle = ink; }
+  if (o.beard) { ctx.beginPath(); ctx.moveTo(-hr + 1, hy + 1); ctx.quadraticCurveTo(-11, hy + 26, f, hy + 31); ctx.quadraticCurveTo(11, hy + 26, hr - 1, hy + 1); ctx.quadraticCurveTo(0, hy + 11, -hr + 1, hy + 1); ctx.fill(); }
+  // eyes
+  dot(ctx, f - 5, hy - 2, 1.7, ink); dot(ctx, f + 5, hy - 2, 1.7, ink);
+  if (o.glasses) { ctx.lineWidth = 1.6; ctx.strokeStyle = ink; [f - 5, f + 5].forEach(ex => { ctx.beginPath(); ctx.arc(ex, hy - 2, 4, 0, TAU); ctx.stroke(); }); L(f - 1, hy - 2, f + 1, hy - 2); ctx.lineWidth = 3; }
+  // mouth
+  const talk = o.talk || 0, mc = o.beard ? C.card : ink;
+  if (talk > .05) { ctx.beginPath(); ctx.ellipse(f, hy + 6, 3.4, .8 + talk * 3.2, 0, 0, TAU); ctx.fillStyle = mc; ctx.fill(); }
+  else { ctx.lineWidth = 1.8; ctx.strokeStyle = mc; ctx.beginPath(); ctx.arc(f, hy + 2.5, 5, .25 * Math.PI, .75 * Math.PI); ctx.stroke(); ctx.lineWidth = 3; ctx.strokeStyle = ink; }
+  ctx.fillStyle = ink;
+  if (o.must === 'walrus') { ctx.beginPath(); ctx.moveTo(f - 9, hy + 7); ctx.quadraticCurveTo(f - 4, hy + .5, f, hy + 3); ctx.quadraticCurveTo(f + 4, hy + .5, f + 9, hy + 7); ctx.quadraticCurveTo(f, hy + 5, f - 9, hy + 7); ctx.fill(); }
+  if (o.must === 'thin') { ctx.lineWidth = 2.2; L(f - 4.5, hy + 3.4, f + 4.5, hy + 3.4); ctx.lineWidth = 3; }
+  if (o.pipe) { ctx.lineWidth = 2; L(f + 3, hy + 6.5, f + 12, hy + 8); ctx.fillRect(f + 11, hy + 2, 4.5, 7); ctx.lineWidth = 3; }
+  ctx.restore();
+  return { L: { x: x + hL.x * s, y: y + (hL.y + jump) * s }, R: { x: x + hR.x * s, y: y + (hR.y + jump) * s } };
+}
+function knife(ctx, x, y, ang, s = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
+  box(ctx, -4, -3, 14, 6, 2, C.gold, C.ink, 1.5);
+  ctx.beginPath(); ctx.moveTo(10, -4); ctx.lineTo(44, -1); ctx.lineTo(10, 4); ctx.closePath(); ctx.fillStyle = C.line; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.restore();
+}
+function catBox(ctx, x, y, s, t) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  const peek = Math.max(0, Math.sin(t * .9)) * 6;
+  ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(-10, -26 - peek); ctx.lineTo(-6, -36 - peek); ctx.lineTo(-2, -26 - peek); ctx.moveTo(4, -26 - peek); ctx.lineTo(8, -36 - peek); ctx.lineTo(12, -26 - peek); ctx.fill();
+  box(ctx, -22, -28, 44, 28, 2, C.gold, C.ink, 2);
+  T(ctx, '?', 0, -13, { size: 18, w: 700, a: 'center', c: C.ink });
+  ctx.restore();
+}
+function shapeAtom(ctx, kind, x, y, r, rot = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = C.line; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+  if (kind === 'round') { ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke(); }
+  else if (kind === 'hook') {
+    ctx.beginPath(); ctx.arc(0, 0, r * .75, 0, TAU); ctx.fill(); ctx.stroke();
+    for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate(i * TAU / 4); ctx.beginPath(); ctx.moveTo(r * .75, 0); ctx.lineTo(r * 1.15, 0); ctx.quadraticCurveTo(r * 1.45, -r * .1, r * 1.25, -r * .38); ctx.stroke(); ctx.restore(); }
+  } else if (kind === 'spiky') {
+    ctx.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, d = i % 2 ? r * .5 : r * 1.05; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); } ctx.closePath(); ctx.fill(); ctx.stroke();
+  } else { rr(ctx, -r * .78, -r * .78, r * 1.56, r * 1.56, 2); ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* ---------- atomic model drawings ---------- */
+function drawModel(ctx, key, cx, cy, R, t) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const rnd = seeded(11);
+  switch (key) {
+    case 'democritus': {
+      const kinds = ['round', 'hook', 'spiky', 'cube', 'round'], pos = [[-.48, -.38], [.44, -.34], [-.04, .06], [.46, .44], [-.5, .46]];
+      pos.forEach(([x, y], i) => shapeAtom(ctx, kinds[i], cx + x * R + Math.sin(t * 1.3 + i * 2) * 3, cy + y * R + Math.cos(t * 1.1 + i) * 3, R * (i === 4 ? .17 : .25), t * .3 * (i % 2 ? 1 : -1)));
+      break;
+    }
+    case 'dalton': {
+      const g = ctx.createRadialGradient(cx - R * .3, cy - R * .35, R * .08, cx, cy, R * .82);
+      g.addColorStop(0, C.card); g.addColorStop(1, C.neutral);
+      ctx.beginPath(); ctx.arc(cx, cy, R * .78, 0, TAU); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 3; ctx.stroke();
+      break;
+    }
+    case 'thomson': {
+      withA(ctx, .2, () => dot(ctx, cx, cy, R * .86, C.plus)); dot(ctx, cx, cy, R * .86, null, C.plus, 2.5);
+      for (let i = 0; i < 12; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * R * .72; T(ctx, '+', cx + Math.cos(a) * d, cy + Math.sin(a) * d, { size: R * .17, f: UIF, w: 700, c: C.plus, a: 'center', alpha: .7 }); }
+      for (let i = 0; i < 8; i++) { const a = rnd() * TAU, d = (.2 + .8 * Math.sqrt(rnd())) * R * .66; particle(ctx, cx + Math.cos(a) * d + Math.sin(t * 3 + i) * 2, cy + Math.sin(a) * d + Math.cos(t * 2.6 + i) * 2, R * .09, 'e'); }
+      break;
+    }
+    case 'rutherford': {
+      ctx.setLineDash([4, 5]); dot(ctx, cx, cy, R * .9, null, C.soft, 1.5); ctx.setLineDash([]);
+      dot(ctx, cx, cy, Math.max(3, R * .05), C.plus, C.ink, 1);
+      for (let i = 0; i < 6; i++) { const x = cx + R * .72 * Math.sin(t * (.6 + i * .13) + i * 1.7), y = cy + R * .72 * Math.sin(t * (.5 + i * .11) + i * 2.9) * Math.cos(t * .2 + i); particle(ctx, x, y, R * .065, 'e'); }
+      T(ctx, 'tiny nucleus', cx + 8, cy + 16, { size: Math.max(11, R * .14), c: C.soft });
+      break;
+    }
+    case 'bohr': {
+      const rs = [.3, .58, .86], n = [2, 4, 2];
+      rs.forEach((k, j) => { dot(ctx, cx, cy, R * k, null, C.soft, 1.5); for (let i = 0; i < n[j]; i++) { const a = t * (1.4 / (j + 1)) + i * TAU / n[j]; particle(ctx, cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k, R * .07, 'e'); } T(ctx, 'n=' + (j + 1), cx + R * k * .71 + 3, cy - R * k * .71 - 4, { size: Math.max(10, R * .12), f: MONO, c: C.soft }); });
+      dot(ctx, cx, cy, R * .08, C.plus, C.ink, 1);
+      break;
+    }
+    case 'quantum': {
+      for (let i = 0; i < 700; i++) {
+        let x, y;
+        if (i < 420) { const rad = -Math.log(1 - rnd() * .985) * R * .2, a = rnd() * TAU; x = Math.cos(a) * rad; y = Math.sin(a) * rad; }
+        else { const side = rnd() < .5 ? -1 : 1, rad = Math.abs(gaussS(rnd)) * R * .2; const a = rnd() * TAU; x = side * R * .45 + Math.cos(a) * rad * 1.1; y = Math.sin(a) * rad * .8; }
+        const tw = .25 + .55 * Math.abs(Math.sin(t * 1.6 + i * 1.7));
+        withA(ctx, tw, () => dot(ctx, cx + x, cy + y, 1.3, C.minus));
+      }
+      dot(ctx, cx, cy, R * .05, C.plus, C.ink, 1);
+      break;
+    }
+    case 'chadwick': {
+      withA(ctx, .1, () => dot(ctx, cx, cy, R * .92, C.minus));
+      const d = R * .12, kinds = ['p', 'n', 'n', 'p', 'p', 'n', 'p', 'n', 'n', 'p', 'n', 'p'];
+      for (let i = 0; i < 12; i++) { const r = d * Math.sqrt(i + .5) * .95, a = i * 2.39996; particle(ctx, cx + Math.cos(a) * r + Math.sin(t * 5 + i) * .8, cy + Math.sin(a) * r + Math.cos(t * 4 + i) * .8, R * .11, kinds[i]); }
+      break;
+    }
+    case 'mayer': {
+      const rs = [.24, .54, .86], n = [2, 6, 12], lab = ['2', '8', '20'];
+      rs.forEach((k, j) => {
+        ctx.setLineDash([3, 4]); dot(ctx, cx, cy, R * k, null, C.soft, 1.3); ctx.setLineDash([]);
+        for (let i = 0; i < n[j]; i++) { const a = t * (j % 2 ? -.5 : .4) + i * TAU / n[j]; particle(ctx, cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k, R * .065, i % 2 ? 'n' : 'p'); }
+        T(ctx, lab[j], cx + R * k + 4, cy, { size: Math.max(10, R * .12), f: MONO, c: C.ink, w: 500 });
+      });
+      break;
+    }
+  }
+  ctx.restore();
+}
+function gaussS(r) { return (r() + r() + r() - 1.5) * 1.4; }
+
+/* ---------- people & levels ---------- */
+const PEOPLE = {
+  democritus: { name: 'Democritus', hair: 'curly', beard: true, robe: true, laurel: true },
+  dalton: { name: 'John Dalton', hair: 'bald' },
+  thomson: { name: 'J. J. Thomson', hair: 'side', must: 'thin', glasses: true, tie: true },
+  rutherford: { name: 'Ernest Rutherford', hair: 'side', must: 'walrus', tie: true },
+  bohr: { name: 'Niels Bohr', hair: 'swept', pipe: true, tie: true },
+  debroglie: { name: 'Louis de Broglie', hair: 'neat', tie: true },
+  heisenberg: { name: 'Werner Heisenberg', hair: 'swept', tie: true },
+  schrodinger: { name: 'Erwin Schrödinger', hair: 'side', glasses: true, bow: true },
+  dirac: { name: 'Paul Dirac', hair: 'neat', tie: true },
+  chadwick: { name: 'James Chadwick', hair: 'neat', must: 'thin', tie: true },
+  mayer: { name: 'Maria Goeppert Mayer', hair: 'bun', dress: true },
+};
+
+const LEVELS = [
+  { key: 'democritus', year: 'c. 400 BCE', people: ['democritus'], names: 'Democritus', title: 'Atomism', make: mkDemocritus,
+    model: { title: 'Atomism', desc: 'Democritus reasoned that if you keep cutting matter in half, you must eventually reach a piece that cannot be cut. He called these pieces <em>átomos</em>, Greek for “uncuttable.” It was an idea built from reasoning, not experiments.',
+      bullets: ['All matter is made of tiny, solid particles that cannot be divided.', 'Atoms are always moving through empty space (the “void”).', 'Atoms differ in shape and size, which gives materials different properties: smooth round atoms flow like water, hooked atoms lock together like iron.', 'Aristotle rejected the idea, and it was mostly set aside for about 2,000 years.'] } },
+  { key: 'dalton', year: '1803', people: ['dalton'], names: 'John Dalton', title: 'Simple Atom (Solid Sphere) Model', make: mkDalton,
+    model: { title: 'Simple Atom (Solid Sphere) Model', desc: 'Dalton brought the atom back with evidence. He measured how much of each element combines in compounds. The amounts always came in whole-number ratios, which only makes sense if matter comes in countable pieces.',
+      bullets: ['Each element is made of tiny, solid, indivisible spheres called atoms.', 'All atoms of one element are identical and have the same mass. Different elements have different masses.', 'Atoms combine in simple whole-number ratios to form compounds (CO, CO₂, H₂O).', 'Chemical reactions rearrange atoms. Atoms are never created or destroyed.'] } },
+  { key: 'thomson', year: '1897', people: ['thomson'], names: 'J. J. Thomson', title: 'Plum Pudding Model', make: mkThomson,
+    quizTitle: 'Think like Thomson',
+    quiz: [
+      { q: 'The beam bent toward the <b>positive (+)</b> plate. What does that tell you about the particles in the beam?', o: [
+        { t: 'They are negatively charged.', ok: true, why: 'Yes! Opposite charges attract. The particles were pulled toward +, so they must be negative.' },
+        { t: 'They are positively charged.', why: 'Positive particles would be pushed <em>away</em> from the + plate, toward the − plate.' },
+        { t: 'They have no charge.', why: 'Particles with no charge would not bend at all between charged plates.' }] },
+      { q: 'You changed the cathode metal and got exactly the same beam. What does that mean?', o: [
+        { t: 'Every kind of atom contains these same negative particles.', ok: true, why: 'Right! Copper, iron, gold: all gave the same particles. Electrons must be part of every atom.' },
+        { t: 'Only copper atoms contain these particles.', why: 'Then the beam would change when the metal changed. It didn\'t.' },
+        { t: 'The beam comes from the air in the tube, not the metal.', why: 'Thomson pumped out almost all the air. The particles came from the cathode metal.' }] },
+      { q: 'Whole atoms have <b>no overall charge</b>. If atoms contain negative electrons, what else must be in them?', o: [
+        { t: 'Positive charge, to balance the electrons.', ok: true, why: 'Exactly. Negative plus an equal amount of positive = neutral. Thomson pictured the positive part spread out like pudding, with electrons dotted through it like plums.' },
+        { t: 'Nothing else. Atoms are negative.', why: 'Then everything around us would be charged and would repel itself. Ordinary matter is neutral.' },
+        { t: 'Even more electrons.', why: 'More negative charge would make the atom even more negative, not neutral.' }] }],
+    model: { title: 'Plum Pudding Model', before: 'dalton',
+      desc: 'Thomson discovered the electron, the first particle smaller than an atom. Since atoms are neutral, he put the tiny negative electrons inside a ball of spread-out positive charge, like plums in a pudding (or chocolate chips in a cookie).',
+      bullets: ['Atoms contain smaller particles: negatively charged electrons.', 'Positive charge is spread evenly through the whole atom.', 'Electrons are scattered through it, balancing the charge so the atom is neutral.'],
+      chain: ['Thomson sent cathode rays through a glass tube with almost all the air pumped out, and passed the beam between two charged metal plates.',
+        'The beam bent toward the positive plate. It bent the same way no matter which metal the cathode was made of.',
+        'The beam is made of tiny <b>negative</b> particles (electrons), and <b>every</b> kind of atom contains them. Atoms have parts.',
+        'Dalton\'s solid, uncuttable ball was wrong. Atoms are neutral, so the electrons must sit inside a sphere of positive charge: the plum pudding.'] } },
+  { key: 'rutherford', year: '1909–1911', people: ['rutherford'], names: 'Ernest Rutherford (with Hans Geiger and Ernest Marsden)', title: 'Nuclear Model', make: mkRutherford,
+    quizTitle: 'Think like Rutherford',
+    quiz: [
+      { q: 'Almost all the alpha particles went <b>straight through</b> the gold foil. What does that tell you?', o: [
+        { t: 'Most of the atom is empty space.', ok: true, why: 'Yes! If atoms were packed with stuff, more alphas would hit something. Nearly all of the atom is empty.' },
+        { t: 'The foil had holes in it.', why: 'The foil was whole. The “holes” are inside every single atom.' },
+        { t: 'Alpha particles have no charge.', why: 'Alpha particles are positive. That is why something positive could push them back.' }] },
+      { q: 'A few alpha particles <b>bounced almost straight back</b>. What could do that?', o: [
+        { t: 'A tiny, dense center with a strong positive charge.', ok: true, why: 'Right! Only a small, heavy, concentrated positive charge can push a fast positive alpha particle back the way it came.' },
+        { t: 'Electrons getting in the way.', why: 'An electron is about 7,000 times lighter than an alpha particle. That\'s a ping-pong ball trying to stop a bowling ball.' },
+        { t: 'The pudding\'s spread-out positive charge.', why: 'Spread thinly, that charge is far too weak to turn a fast alpha particle around. That is exactly why the plum pudding model failed.' }] },
+      { q: 'Why did only a <b>few</b> bounce back?', o: [
+        { t: 'The nucleus is so small that most alphas never come close to one.', ok: true, why: 'Exactly. If an atom were a football stadium, its nucleus would be a marble on the center spot.' },
+        { t: 'Most alphas were too slow.', why: 'They all moved at about the same speed. It was where they hit, not how fast.' },
+        { t: 'Gold atoms are mostly negative.', why: 'Atoms are neutral overall. The positive charge is just packed into a tiny spot.' }] }],
+    model: { title: 'Nuclear Model', before: 'thomson',
+      desc: 'Rutherford concluded that the positive charge and almost all the mass of an atom are packed into a tiny center, the nucleus. Electrons move around it through mostly empty space.',
+      bullets: ['A tiny, dense, positively charged nucleus sits at the center.', 'The nucleus holds about 99.9% of the atom\'s mass.', 'Electrons are outside the nucleus. Most of the atom is empty space.', 'If an atom were a football stadium, the nucleus would be a marble at the center.'],
+      chain: ['Rutherford\'s team fired fast, positive alpha particles at gold foil only a few hundred atoms thick, and watched where they hit a glowing screen.',
+        'Most alpha particles went straight through. A few bent sharply. About 1 in 8,000 bounced almost straight back.',
+        'Straight through → the atom is mostly <b>empty space</b>. Bouncing back → something <b>tiny, heavy and strongly positive</b> pushed them. Spread-out pudding charge is too weak to do that.',
+        'The plum pudding was wrong. All the positive charge is squeezed into a tiny nucleus at the center, with electrons around it.'] } },
+  { key: 'bohr', year: '1913', people: ['bohr'], names: 'Niels Bohr', title: 'Bohr\'s Planetary Model', make: mkBohr,
+    quizTitle: 'Think like Bohr',
+    quiz: [
+      { q: 'Hydrogen gives off only <b>4 visible colors</b>, not a full rainbow. Each color of light carries its own exact amount of energy. What does that tell you?', o: [
+        { t: 'The electron can only lose certain exact amounts of energy.', ok: true, why: 'Yes! Four exact colors means four exact energy drops, not just any amount.' },
+        { t: 'Hydrogen is a colored gas.', why: 'Hydrogen is colorless. The colors only appear when it is heated or electrified and gives off light.' },
+        { t: 'The electron loses energy smoothly, a little at a time.', why: 'Losing energy smoothly would give off every color, a rainbow. That is what Rutherford\'s model predicted, and it\'s not what we see.' }] },
+      { q: 'So where can the electron be?', o: [
+        { t: 'Only in certain orbits, each with a fixed energy (energy levels).', ok: true, why: 'Right. Fixed orbits mean fixed energies, so jumps between them give fixed colors.' },
+        { t: 'Anywhere around the nucleus.', why: 'If it could be anywhere, it could have any energy and give off any color.' },
+        { t: 'Inside the nucleus.', why: 'Rutherford already showed electrons are outside the tiny nucleus.' }] },
+      { q: 'In the game, all four visible colors came from jumps that ended on the same level. Which one?', o: [
+        { t: 'Level 2', ok: true, why: 'Yes! Jumps down to level 2 make visible light. This set of lines is called the Balmer series.' },
+        { t: 'Level 1', why: 'Jumps down to level 1 are so big that the light is ultraviolet, which our eyes can\'t see.' },
+        { t: 'Level 6', why: 'Level 6 is the top. You can only jump down from it, not land on it from above.' }] }],
+    model: { title: 'Bohr\'s Planetary Model', before: 'rutherford',
+      desc: 'Bohr kept Rutherford\'s nucleus but put the electrons in fixed orbits, like planets around the sun. Each orbit has a set energy. Electrons give off light only when they jump down from one orbit to a lower one.',
+      bullets: ['Electrons travel in fixed circular orbits (energy levels) around the nucleus.', 'Each orbit has a fixed energy. An electron can never be between orbits.', 'Jumping down releases light of one exact color. Jumping up absorbs energy.', 'Bigger jumps release more energetic light (toward violet and ultraviolet).'],
+      chain: ['Bohr studied the light given off by glowing hydrogen gas, spread into colors by a prism (a spectroscope).',
+        'Hydrogen gives off only a few sharp colors (a line spectrum: red, cyan, blue, violet), not a full rainbow.',
+        'Each color carries an exact energy, so the electron can only lose <b>certain amounts</b> of energy. In Rutherford\'s model it could have any energy, giving every color and spiraling into the nucleus.',
+        'Electrons move only in <b>fixed orbits (energy levels)</b>. Light comes out when an electron jumps down a level, and the size of the jump sets the color.'] } },
+  { key: 'quantum', year: '1924–1928', people: ['debroglie', 'heisenberg', 'schrodinger', 'dirac'], names: 'de Broglie, Heisenberg, Schrödinger & Dirac', title: 'Quantum Mechanical Model', make: mkQuantum,
+    model: { title: 'Quantum Mechanical (Electron Cloud) Model', before: 'bohr',
+      desc: 'Electrons don\'t follow neat orbits. They behave like waves, and their exact path can\'t be known. Instead, the model describes orbitals: regions where an electron is likely to be found. Darker parts of the cloud are more likely.',
+      bullets: ['<b>de Broglie (1924):</b> electrons behave like waves. Only whole numbers of waves fit around the nucleus, which explains Bohr\'s fixed levels.', '<b>Heisenberg (1927):</b> uncertainty principle. You can\'t know an electron\'s exact position and exact momentum at the same time.', '<b>Schrödinger (1926):</b> his wave equation gives the probability of finding the electron in each place. These regions are orbitals, with shapes called s, p, d and f.', '<b>Dirac (1928):</b> joined quantum mechanics with Einstein\'s relativity, explaining electron spin and predicting antimatter.'] } },
+  { key: 'chadwick', year: '1932', people: ['chadwick'], names: 'James Chadwick', title: 'Nuclear Model with Neutrons', make: mkChadwick,
+    model: { title: 'Nuclear Model with Neutrons', before: 'rutherford',
+      desc: 'Chadwick found the neutron, a particle with no charge and about the same mass as a proton. It solved a puzzle: atoms weighed more than their protons alone could explain.',
+      bullets: ['The nucleus contains protons (positive) and neutrons (no charge).', 'Neutrons explain the missing mass: helium has 2 protons but the mass of 4.', 'Atoms of one element can have different numbers of neutrons. These are isotopes, like carbon-12 and carbon-14.', 'Electrons still surround the nucleus as a cloud.'] } },
+  { key: 'mayer', year: '1949', people: ['mayer'], names: 'Maria Goeppert Mayer', title: 'Nuclear Shell Model', make: mkMayer,
+    model: { title: 'Nuclear Shell Model', before: 'chadwick',
+      desc: 'Mayer showed that protons and neutrons inside the nucleus are arranged in energy levels, or shells, a bit like electrons around an atom. Nuclei with completely full shells are extra stable.',
+      bullets: ['Protons and neutrons each fill their own shells inside the nucleus.', 'Full shells happen at the magic numbers 2, 8, 20, 28, 50, 82 and 126. Those nuclei are especially stable.', 'Mayer compared protons and neutrons to couples waltzing around a ballroom: each couple circles the room while also spinning, and that is what sets the size of each shell.', 'Mayer shared the 1963 Nobel Prize in Physics for this work.'] } },
+];
+
+/* ---------- app state & UI ---------- */
+let done = {};
+try { done = JSON.parse(localStorage.getItem('atomQuest.done') || '{}') || {}; } catch (e) { done = {}; }
+function markDone(k) { done[k] = true; try { localStorage.setItem('atomQuest.done', JSON.stringify(done)); } catch (e) {} }
+
+let scene = 'home', LI = -1, G = null, people = [], speaker = 0, tasks = [], talkUntil = 0, cheerUntil = 0;
+const stage = $('#stage'), sctx = stage.getContext('2d');
+const portrait = $('#portrait'), pctx = portrait.getContext('2d');
+const ctrl = $('#controls');
+
+const ui = {
+  say(html, who) { if (who != null) speaker = who; $('#sayName').textContent = PEOPLE[people[speaker]].name; $('#say').innerHTML = html; talkUntil = now() + Math.min(4.5, .6 + html.replace(/<[^>]+>/g, '').length * .035); },
+  tasks(list) { tasks = list.map(t => ({ t, done: false })); renderTasks(); },
+  text(i, t) { if (tasks[i]) { tasks[i].t = t; renderTasks(); } },
+  check(i) { if (tasks[i] && !tasks[i].done) { tasks[i].done = true; renderTasks(); ui.cheer(); } },
+  isDone(i) { return tasks[i] && tasks[i].done; },
+  controls(html) { ctrl.innerHTML = html; return ctrl; },
+  cheer() { cheerUntil = now() + 1.4; },
+  // every level ends with a big Done! and the next button in the middle of the play area
+  finish(label) {
+    clearDone(); ctrl.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'stage-done';
+    d.innerHTML = `<p class="done-big">Done!</p><button class="btn go" id="finBtn">${label} →</button>`;
+    stage.parentElement.appendChild(d); $('#finBtn').onclick = finishLevel; $('#finBtn').focus({ preventScroll: true });
+  },
+  // delayed finish that is ignored if the player has left the level in the meantime
+  finishLater(label, ms) { const g = levelGen; setTimeout(() => { if (g === levelGen && scene === 'level') ui.finish(label); }, ms); },
+};
+function renderTasks() { $('#tasks').innerHTML = tasks.map(t => `<li class="${t.done ? 'done' : ''}"><span>${t.t}</span></li>`).join(''); }
+
+/* modal */
+const modal = $('#modal'), sheet = $('#sheet');
+let modalCanvases = [];
+function openModal(html) { sheet.innerHTML = html; modal.hidden = false; sheet.scrollTop = 0; modalCanvases = [...sheet.querySelectorAll('canvas[data-model]')].map(cv => ({ cv, ctx: cv.getContext('2d'), key: cv.dataset.model })); const f = sheet.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+// a small centered card with one big button, for steps that must not be missed
+function promptCard({ eyebrow, title, body, btn }, onGo) {
+  openModal(`<p class="eyebrow">${eyebrow}</p><h2 id="sheetTitle">${title}</h2><p class="body">${body}</p><button class="btn go" id="pGo">${btn} →</button><button class="back" id="pBack">Back to timeline</button>`);
+  sheet.classList.add('prompt');
+  $('#pGo').onclick = () => { closeModal(); onGo(); };
+  $('#pBack').onclick = () => { closeModal(); go('timeline'); };
+}
+function closeModal() { sheet.classList.remove('prompt'); modal.hidden = true; sheet.innerHTML = ''; modalCanvases = []; }
+
+function quiz(title, qs, onDone) {
+  let i = 0;
+  function render() {
+    const q = qs[i];
+    const opts = shuffle(q.o.slice());
+    openModal(`<p class="eyebrow">${title} · Question ${i + 1} of ${qs.length}</p><h2 id="sheetTitle">${q.q}</h2>
+      <div class="opts">${opts.map((o, j) => `<button class="opt" data-j="${j}">${o.t}</button>`).join('')}</div>
+      <p class="why" id="why" aria-live="polite"></p>
+      <div class="modal-actions"><button class="btn" id="qnext" hidden>${i < qs.length - 1 ? 'Next question' : 'Continue'} →</button></div>`);
+    sheet.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      const o = opts[+b.dataset.j];
+      $('#why').innerHTML = o.why || '';
+      if (o.ok) { b.classList.add('right'); sheet.querySelectorAll('.opt').forEach(x => x.disabled = true); const n = $('#qnext'); n.hidden = false; n.focus(); }
+      else b.classList.add('wrong');
+    });
+    $('#qnext').onclick = () => { i++; if (i < qs.length) render(); else { closeModal(); onDone(); } };
+  }
+  render();
+}
+function modelTitle(key) { const l = LEVELS.find(l => l.key === key); return l ? l.model.title : ''; }
+function reveal() {
+  const L = LEVELS[LI], m = L.model;
+  markDone(L.key);
+  let h = `<p class="eyebrow">Model unlocked · ${L.year} · ${L.names}</p><h2 id="sheetTitle">${m.title}</h2>`;
+  if (m.before) h += `<div class="compare"><figure><canvas data-model="${m.before}"></canvas><figcaption>Before: <b>${modelTitle(m.before)}</b></figcaption></figure><div class="arrow" aria-hidden="true">→</div><figure><canvas data-model="${L.key}"></canvas><figcaption>Now: <b>${m.title}</b></figcaption></figure></div>`;
+  else h += `<figure class="solo"><canvas data-model="${L.key}"></canvas></figure>`;
+  h += `<p>${m.desc}</p><ul class="facts">${m.bullets.map(b => `<li>${b}</li>`).join('')}</ul>`;
+  if (m.chain) h += `<h3>How the experiment changed the model</h3><ol class="chain">${['1 · The experiment', '2 · What they saw', '3 · What it means', '4 · How the model changed'].map((k, j) => `<li><span class="chain-k">${k}</span><p>${m.chain[j]}</p></li>`).join('')}</ol>`;
+  const next = LEVELS[LI + 1];
+  h += `<div class="modal-actions"><button class="btn ghost" id="toHome">Back to timeline</button>${next ? `<button class="btn go" id="toNext">Next: ${next.people.length > 1 ? 'Quantum model' : PEOPLE[next.people[0]].name} →</button>` : `<button class="btn go" id="toEnd">See all 8 models →</button>`}</div>`;
+  openModal(h);
+  $('#toHome').onclick = () => { closeModal(); go('timeline'); };
+  if (next) $('#toNext').onclick = () => { closeModal(); go(next.key); };
+  else $('#toEnd').onclick = () => { closeModal(); go('timeline'); };
+}
+function finishLevel() { const L = LEVELS[LI]; if (L.quiz) quiz(L.quizTitle, L.quiz, reveal); else reveal(); }
+
+/* routing */
+function go(hash) { if (location.hash.slice(1) === hash) route(); else location.hash = hash; }
+function route() {
+  const h = location.hash.slice(1);
+  const i = LEVELS.findIndex(l => l.key === h);
+  closeModal();
+  if (i >= 0) startLevel(i); else showHome();
+}
+window.addEventListener('hashchange', route);
+
+function showHome() {
+  clearDone();
+  scene = 'home'; G = null; LI = -1;
+  $('#home').hidden = false; $('#level').hidden = true;
+  const ol = $('#timeline');
+  ol.innerHTML = LEVELS.map((l, i) => `<li class="station"><button data-i="${i}" aria-label="Level ${i + 1}: ${l.names}, ${l.title}">
+    <div class="st-top"><span>Level ${i + 1}</span><span>${l.year}</span></div>
+    <canvas data-i="${i}" aria-hidden="true"></canvas>
+    <div class="st-title">${l.title}</div><div class="st-who">${l.names}</div>
+    <div class="st-status ${done[l.key] ? 'done' : ''}">${done[l.key] ? 'Model unlocked ✓ · Play again' : 'Play level →'}</div></button></li>`).join('');
+  ol.querySelectorAll('button').forEach(b => b.onclick = () => go(LEVELS[+b.dataset.i].key));
+  const n = LEVELS.filter(l => done[l.key]).length;
+  $('#allDone').innerHTML = n === LEVELS.length ? `<p class="allDone">All 8 models unlocked. You just rebuilt 2,400 years of atomic science, one experiment at a time.</p>` : '';
+}
+$('#reset').onclick = () => { done = {}; try { localStorage.removeItem('atomQuest.done'); } catch (e) {} showHome(); };
+$('#back').onclick = () => go('timeline');
+modal.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.querySelector('#toHome')) { closeModal(); } });
+
+let levelGen = 0;
+function clearDone() { levelGen++; document.querySelectorAll('.stage-done').forEach(e => e.remove()); }
+function startLevel(i) {
+  clearDone();
+  const L = LEVELS[i];
+  LI = i; scene = 'level'; people = L.people; speaker = 0; talkUntil = 0; cheerUntil = 0;
+  $('#home').hidden = true; $('#level').hidden = false;
+  $('#lvYear').textContent = L.year; $('#lvTitle').textContent = L.title; $('#lvWho').textContent = L.names;
+  $('#lvNum').textContent = `Level ${i + 1} of ${LEVELS.length}`;
+  ctrl.innerHTML = ''; tasks = []; renderTasks();
+  G = L.make();
+  window.scrollTo(0, 0);
+  fitCanvas(stage); fitCanvas(portrait);
+}
+
+/* canvas fitting & input */
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(), d = Math.min(2.5, window.devicePixelRatio || 1);
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
+}
+function toLocal(e) { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+stage.addEventListener('pointerdown', e => { if (!modal.hidden || !G) return; stage.setPointerCapture(e.pointerId); G.down && G.down(toLocal(e)); });
+stage.addEventListener('pointermove', e => { if (!modal.hidden || !G) return; G.move && G.move(toLocal(e), e.buttons > 0 || e.pointerType === 'touch'); });
+stage.addEventListener('pointerup', e => { if (!modal.hidden || !G) return; G.up && G.up(toLocal(e)); });
+document.addEventListener('keydown', e => {
+  if (scene !== 'level' || !modal.hidden || !G || !G.key) return;
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'BUTTON' || tag === 'TEXTAREA') return;
+  G.key(e);
+});
+
+/* main loop */
+let last = now();
+function frame() {
+  const t = now(); const dt = Math.min(.05, t - last); last = t;
+  if (scene === 'level' && G) {
+    if (G.update) G.update(dt, t);
+    fitCanvas(stage);
+    const k = stage.width / W;
+    sctx.setTransform(k, 0, 0, k, 0, 0);
+    sctx.fillStyle = C.card; sctx.fillRect(0, 0, W, H);
+    sctx.strokeStyle = C.grid; sctx.lineWidth = 1; sctx.beginPath();
+    for (let x = 20; x < W; x += 20) { sctx.moveTo(x, 0); sctx.lineTo(x, H); }
+    for (let y = 20; y < H; y += 20) { sctx.moveTo(0, y); sctx.lineTo(W, y); }
+    withA(sctx, .5, () => sctx.stroke());
+    G.draw(sctx, t);
+    drawPortrait(t);
+  } else if (scene === 'home') drawHome(t);
+  modalCanvases.forEach(m => { fitCanvas(m.cv); const k = m.cv.width / 240; m.ctx.setTransform(k, 0, 0, k, 0, 0); m.ctx.clearRect(0, 0, 240, 200); drawModel(m.ctx, m.key, 120, 100, 86, t); });
+  requestAnimationFrame(frame);
+}
+function drawPortrait(t) {
+  fitCanvas(portrait);
+  const k = portrait.width / 320; pctx.setTransform(k, 0, 0, k, 0, 0); pctx.clearRect(0, 0, 320, 170);
+  if (scene === 'level' && G && G.portrait && G.portrait(pctx, t)) return;
+  seg(pctx, 10, 164, 310, 164, C.line, 2);
+  const n = people.length;
+  people.forEach((key, i) => {
+    const o = Object.assign({}, PEOPLE[key]);
+    const isS = i === speaker;
+    o.talk = isS && now() < talkUntil ? .5 + .5 * Math.sin(t * 17) : 0;
+    o.cheer = isS && now() < cheerUntil ? 1 : 0;
+    o.ph = i * 1.3;
+    let x, s;
+    if (n === 1) { x = 150; s = 1.25; } else { x = 46 + i * 76; s = isS ? 1.08 : .86; o.face = isS ? 0 : (i < speaker ? 1 : -1); }
+    if (key === 'democritus') { o.aR = 1.2; o.bR = -.6; }
+    const hands = stick(pctx, x, 163, s, o, t);
+    if (key === 'democritus' && !o.cheer) knife(pctx, hands.R.x, hands.R.y, -.5, .9);
+    if (key === 'schrodinger') catBox(pctx, x + 24 * s, 163, .5 * s, t);
+    if (key === 'dalton' && !o.cheer) dot(pctx, hands.R.x + 6, hands.R.y - 4, 9, C.neutral, C.ink, 2);
+    if (n > 1 && isS) T(pctx, '▼', x, 163 - 140 * s, { size: 12, a: 'center', c: C.soft, f: UIF });
+  });
+}
+function drawHome(t) {
+  document.querySelectorAll('.station canvas').forEach(cv => {
+    fitCanvas(cv);
+    const ctx = cv.getContext('2d'), k = cv.width / 240; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, 240, 130);
+    const L = LEVELS[+cv.dataset.i];
+    seg(ctx, 4, 124, 236, 124, C.line, 2);
+    const n = L.people.length;
+    L.people.forEach((key, i) => { const o = Object.assign({}, PEOPLE[key], { ph: i }); const x = n === 1 ? 60 : 24 + i * 34; stick(ctx, x, 123, n === 1 ? .95 : .62, o, t); });
+    if (done[L.key]) drawModel(ctx, L.key, 178, 64, 52, t);
+    else { ctx.setLineDash([5, 5]); dot(ctx, 178, 64, 44, null, C.line, 2); ctx.setLineDash([]); T(ctx, '?', 178, 66, { size: 40, w: 700, a: 'center', c: C.soft, f: DISP }); }
+  });
+}
+
+/* =========================================================
+   LEVEL 1 · DEMOCRITUS · cut it smaller and smaller
+   ========================================================= */
+function mkDemocritus() {
+  const P = { x: 505, y: 270 }, MAX = 8;
+  let cuts = 0, rock = makeRock(), rock0 = rock, anim = null, swipe = null, trail = null, sparks = [], slash = 0, finished = false, bonk = 0, finT = 0;
+  const label = ['A stone', 'Half a stone', 'A pebble', 'A small chip', 'A grain of sand', 'A speck of dust', 'A tiny speck', 'Barely visible', 'The last piece'];
+  const lines = ['', 'Half a stone is still stone. <strong>Cut it again!</strong>', 'Smaller, but still stone. Keep cutting.', 'Can we cut forever? Let\'s find out.', 'A grain of sand! Still cuttable.', 'Dust! No real knife is this sharp, so we\'re cutting with our <em>minds</em> now.', 'It\'s almost too small to see, but we can still <strong>think</strong> it smaller.', 'Almost there. Is there a smallest piece?', 'This one looks different. <strong>Try to cut it.</strong>'];
+  function makeRock() { const pts = [], n = 16; for (let i = 0; i < n; i++) { const a = i / n * TAU, r = 1 + (Math.random() - .5) * .3; pts.push([Math.cos(a) * 125 * r, Math.sin(a) * 82 * r]); } const grains = []; for (let i = 0; i < 64; i++) grains.push([rand(-108, 108), rand(-68, 68), rand(.6, 1.4)]); return { pts, grains }; }
+  ui.tasks(['Swipe across the stone to cut it in half', 'Cut it 4 times', 'Keep cutting until you find a piece that cannot be cut']);
+  ui.say('Greetings! I am Democritus. Take this knife and <strong>cut the stone in half</strong>. Then cut the half. How long can we keep going?');
+  ui.controls(`<button class="btn" id="cutBtn">Cut it</button><span class="readout" id="mag">Cuts: 0</span>`);
+  $('#cutBtn').onclick = cut;
+  function cut() {
+    if (anim) return;
+    slash = .3;
+    if (cuts >= MAX) {
+      bonk = .7;
+      for (let i = 0; i < 26; i++) { const a = rand(0, TAU), v = rand(90, 280); sparks.push({ x: P.x, y: cyOf(MAX), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 80, life: .8 }); }
+      if (!finished) {
+        finished = true; ui.check(2);
+        ui.say('<strong>Clink!</strong> It won\'t cut! This is the smallest piece of matter. I call it <em>átomos</em>: <strong>uncuttable</strong>. And atoms come in different shapes: smooth round ones slide past each other like water, hooked ones lock together like iron.');
+        ui.finishLater('See Democritus\'s model', 3400);
+      } else ui.say('Still uncuttable. That\'s the whole idea: <em>átomos</em>.');
+      return;
+    }
+    anim = { t: 0, old: rock, oldCuts: cuts }; cuts++; rock = makeRock();
+    ui.check(0); if (cuts >= 4) ui.check(1);
+    ui.say(lines[cuts]);
+    const m = $('#mag'); if (m) m.textContent = 'Cuts: ' + cuts;
+  }
+  // each cut halves the stone, so it really gets smaller on the table
+  const sc = c => c >= MAX ? .1 : .74 ** c;
+  const cyOf = c => 366 - (c >= MAX ? 60 : 86) * sc(c);
+  function drawRock(ctx, r, s) {
+    ctx.save();
+    ctx.beginPath(); r.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath();
+    ctx.fillStyle = C.line; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.min(3 / s, 14); ctx.stroke();
+    ctx.clip();
+    if (s > .25) for (let i = 0; i < 64; i++) { const [gx, gy, k] = r.grains[i]; dot(ctx, gx, gy, 2.5 * k, C.soft); }
+    ctx.restore();
+  }
+  function drawAtom(ctx, s) {
+    const g = ctx.createRadialGradient(-20, -22, 6, 0, 0, 66);
+    g.addColorStop(0, C.card); g.addColorStop(1, C.neutral);
+    ctx.beginPath(); ctx.arc(0, 0, 60, 0, TAU); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = Math.min(3 / s, 25); ctx.stroke();
+  }
+  function drawPiece(ctx, c, r) { const s = sc(c); ctx.save(); ctx.scale(s, s); if (c >= MAX) drawAtom(ctx, s); else drawRock(ctx, r, s); ctx.restore(); }
+  return {
+    update(dt) {
+      if (anim) { anim.t += dt / .7; if (anim.t >= 1) anim = null; }
+      sparks.forEach(s => { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 400 * dt; s.life -= dt; }); sparks = sparks.filter(s => s.life > 0);
+      slash = Math.max(0, slash - dt); bonk = Math.max(0, bonk - dt);
+      if (trail) { trail.life -= dt; if (trail.life <= 0) trail = null; }
+      if (finished) finT += dt;
+    },
+    draw(ctx, t) {
+      // table
+      box(ctx, 330, 368, 360, 16, 3, C.card, C.ink, 2.5); seg(ctx, 350, 384, 340, 470, C.ink, 3); seg(ctx, 670, 384, 680, 470, C.ink, 3);
+      // Democritus
+      const swing = slash > 0 ? Math.sin((1 - slash / .3) * Math.PI) : 0;
+      const h = stick(ctx, 160, 470, 2.3, Object.assign({}, PEOPLE.democritus, { aR: 2.0 - swing * 1.3, bR: -.4, face: 1, cheer: finished && finT < 1.6 ? 1 : 0 }), t);
+      if (!(finished && finT < 1.6)) knife(ctx, h.R.x, h.R.y, -.25 + swing * .9, 1.4);
+      // piece
+      // the full-size stone as a faint outline, so you can see how much smaller the piece is
+      if (cuts > 0) { ctx.save(); ctx.translate(P.x, cyOf(0)); ctx.setLineDash([6, 6]); ctx.beginPath(); rock0.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.strokeStyle = C.line; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); ctx.restore(); T(ctx, 'starting size', P.x + 128, cyOf(0) - 70, { size: 13, a: 'center', c: C.soft }); }
+      if (anim) {
+        const p = easeOut(anim.t), so = sc(anim.oldCuts), oy = cyOf(anim.oldCuts);
+        // the cut-off half slides away and fades
+        ctx.save(); ctx.translate(P.x - p * (90 + 120 * so), oy + p * 20); ctx.rotate(-p * .5); ctx.beginPath(); ctx.rect(-220, -150, 220, 300); ctx.clip(); withA(ctx, 1 - p, () => drawPiece(ctx, anim.oldCuts, anim.old)); ctx.restore();
+        // the kept half fades into the new, smaller piece
+        ctx.save(); ctx.translate(P.x, oy); ctx.beginPath(); ctx.rect(0, -150, 220, 300); ctx.clip(); withA(ctx, 1 - p, () => drawPiece(ctx, anim.oldCuts, anim.old)); ctx.restore();
+        ctx.save(); ctx.translate(P.x, cyOf(cuts)); withA(ctx, p, () => drawPiece(ctx, cuts, rock)); ctx.restore();
+      } else {
+        const shake = bonk > 0 ? Math.sin(bonk * 60) * 4 * bonk : 0;
+        ctx.save(); ctx.translate(P.x + shake, cyOf(cuts)); drawPiece(ctx, cuts, rock); ctx.restore();
+        if (cuts >= 5) { ctx.setLineDash([4, 5]); dot(ctx, P.x, cyOf(cuts), 26, null, C.hl, 2.5); ctx.setLineDash([]); }
+      }
+      const s = sc(cuts), cy = cyOf(cuts);
+      if (slash > 0) withA(ctx, slash / .3, () => seg(ctx, P.x, cy - Math.max(45, 120 * s), P.x, cy + Math.max(30, 105 * s), C.hl, 6));
+      // labels
+      T(ctx, label[cuts], P.x, 414, { size: 26, a: 'center', w: 700 });
+      if (cuts >= MAX) T(ctx, 'átomos', P.x, 445, { size: 18, a: 'center', c: C.soft });
+      if (cuts === 0 && !swipe) T(ctx, 'Swipe across the stone like a knife', P.x, 470, { size: 18, a: 'center', c: C.soft });
+      if (bonk > 0) T(ctx, 'CLINK!', P.x + 70, cyOf(MAX) - 60, { size: 34, w: 800, f: DISP, a: 'center', c: C.plus, alpha: Math.min(1, bonk * 2) });
+      sparks.forEach(s => dot(ctx, s.x, s.y, 2.4, C.gold));
+      // atoms of different shapes appear at the end
+      if (finished) {
+        const kinds = [['round', 'water: smooth & round'], ['hook', 'iron: hooked'], ['spiky', 'fire: sharp'], ['cube', 'earth: blocky']];
+        kinds.forEach(([k, txt], i) => { const a = clamp(finT * 1.5 - i * .5, 0, 1); if (!a) return; const x = 370 + i * 130; withA(ctx, a, () => { shapeAtom(ctx, k, x, 62, 18, t * .4 * (i % 2 ? 1 : -1)); T(ctx, txt, x, 100, { size: 15, a: 'center', c: C.soft }); }); });
+      }
+      const tr = swipe || trail;
+      if (tr && tr.pts.length > 1) withA(ctx, swipe ? 1 : tr.life / .3, () => { ctx.beginPath(); tr.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.strokeStyle = C.minus; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.stroke(); });
+    },
+    down(p) { swipe = { pts: [p] }; },
+    move(p, pressed) { if (swipe && pressed) swipe.pts.push(p); },
+    up(p) {
+      if (!swipe) return;
+      const a = swipe.pts[0], b = swipe.pts[swipe.pts.length - 1];
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      const hw = Math.max(55, 125 * sc(cuts)), hh = Math.max(50, 95 * sc(cuts)), cy = cyOf(cuts);
+      const inside = q => Math.abs(q.x - P.x) < hw && Math.abs(q.y - cy) < hh;
+      const hits = swipe.pts.some(inside);
+      trail = { pts: swipe.pts, life: .3 }; swipe = null;
+      if (len > 50 && hits) cut();
+      else if (len < 12 && inside(p)) ui.say('Swipe <strong>across</strong> it like a knife, or press <strong>Cut it</strong>.');
+    },
+    key(e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); cut(); } },
+  };
+}
+
+/* =========================================================
+   LEVEL 2 · DALTON · whole-number ratios
+   ========================================================= */
+function mkDalton() {
+  const EL = { H: { m: 1, n: 'hydrogen' }, C: { m: 12, n: 'carbon' }, N: { m: 14, n: 'nitrogen' }, O: { m: 16, n: 'oxygen' } };
+  const PUZ = [
+    { name: 'carbon monoxide', a: 'C', am: 1, b: 'O', bm: 1, need: { C: 1, O: 1 }, fact: 'Carbon monoxide: 1 carbon + 1 oxygen. Atoms join in <strong>whole numbers</strong>.' },
+    { name: 'carbon dioxide', a: 'C', am: 1, b: 'O', bm: 2, need: { C: 1, O: 2 }, fact: 'Twice as many moles of oxygen means twice as many oxygen atoms: CO₂. Never 1½. You can\'t add <strong>half an atom</strong>.' },
+    { name: 'water', a: 'H', am: 2, b: 'O', bm: 1, need: { H: 2, O: 1 }, fact: 'H₂O! Confession: I guessed water was HO, one of each. Later chemists showed it\'s two hydrogens.' },
+    { name: 'ammonia', a: 'N', am: 1, b: 'H', bm: 3, need: { N: 1, H: 3 }, fact: 'NH₃: 1 nitrogen + 3 hydrogens. Every compound is a <strong>whole-number recipe</strong> of atoms.' },
+  ];
+  const TRAY = { H: [255, 455], C: [375, 455], N: [495, 455], O: [615, 455] };
+  let pi = 0, built = [], pops = [], stamp = 0, finished = false;
+  ui.tasks(PUZ.map(p => 'Build one particle of ' + p.name));
+  ui.say('I\'m John Dalton. I measure how much of each element joins together, and it always comes in <strong>whole-number ratios</strong>. That tells me matter comes in tiny, solid, countable balls: <strong>atoms</strong>! The lab counts in <strong>moles</strong>. A mole is just a huge, fixed number of atoms, so <strong>2 mol to 1 mol means 2 atoms to 1 atom</strong>. Build one particle.');
+  ui.controls(`<div class="btnrow"><span class="lbl">Add:</span>${Object.keys(EL).map(k => `<button class="btn ghost sm" data-el="${k}">${k} · ${EL[k].n}</button>`).join('')}</div>
+    <div class="btnrow"><button class="btn ghost sm" id="dClear">Clear</button><button class="btn" id="dCheck">Check my particle</button></div>`);
+  ctrl.querySelectorAll('[data-el]').forEach(b => b.onclick = () => add(b.dataset.el));
+  $('#dClear').onclick = () => { built = []; pops = []; };
+  $('#dCheck').onclick = check;
+  function add(e) { if (finished || stamp > 0) return; if (built.length >= 8) { ui.say('That\'s plenty of atoms! Remove some by tapping them.'); return; } built.push(e); pops.push(0); }
+  const fmt = v => Math.abs(v - Math.round(v)) < .05 ? String(Math.round(v)) : v.toFixed(1);
+  function check() {
+    if (finished || stamp > 0) return;
+    const p = PUZ[pi], cnt = {}; built.forEach(e => cnt[e] = (cnt[e] || 0) + 1);
+    if (!built.length) { ui.say('Add some atoms first. Tap the atoms at the bottom.'); return; }
+    const extra = Object.keys(cnt).filter(k => !(k in p.need));
+    if (extra.length) { ui.say(`The lab sample only had ${Object.keys(p.need).map(k => EL[k].n).join(' and ')}. Take out the ${EL[extra[0]].n}.`); return; }
+    const missing = Object.keys(p.need).filter(k => !cnt[k]);
+    if (missing.length) { ui.say(`You need some ${EL[missing[0]].n} too.`); return; }
+    const kA = cnt[p.a] / p.need[p.a], kB = cnt[p.b] / p.need[p.b];
+    if (kA === kB && Number.isInteger(kA)) {
+      if (kA === 1) { success(); return; }
+      ui.say(`Right ratio! But that's ${kA} particles stuck together. Use the <strong>smallest</strong> whole numbers.`); return;
+    }
+    const pl = (n, w) => `${n} ${w} atom${n === 1 ? '' : 's'}`;
+    ui.say(`Your particle has ${pl(cnt[p.a], EL[p.a].n)} and ${pl(cnt[p.b], EL[p.b].n)}. The lab found <strong>${p.am} mol ${EL[p.a].n} to ${p.bm} mol ${EL[p.b].n}</strong>. For one particle, each mol in the lab result is one atom.`);
+  }
+  function success() {
+    stamp = 1.6; ui.check(pi); ui.say(PUZ[pi].fact);
+    setTimeout(() => {
+      if (!G || LEVELS[LI].key !== 'dalton') return;
+      stamp = 0;
+      if (pi + 1 >= PUZ.length) { finished = true; ui.say('Every compound is a whole-number recipe. That only works if atoms are <strong>solid, uncuttable balls</strong>, identical for each element. That\'s my atomic theory!'); ui.finish('See Dalton\'s model'); }
+      else { pi++; built = []; pops = []; ui.say(`Next lab result! Build one particle of <strong>${PUZ[pi].name}</strong>.`); }
+    }, 2200);
+  }
+  const elColor = e => ({ H: C.line, C: C.ink, N: C.soft, O: C.gold })[e];
+  function sym(ctx, e, x, y, r) {
+    dot(ctx, x, y, r, e === 'C' ? C.ink : C.card, C.ink, 3);
+    if (e === 'H') dot(ctx, x, y, r * .22, C.ink);
+    if (e === 'N') seg(ctx, x, y - r, x, y + r, C.ink, 3);
+  }
+  // Lay the particle out the way chemists draw it, whatever order the atoms were added in:
+  // the single atom that can form the most bonds goes in the middle (C > N > O > H), the rest around it.
+  // O=C=O in a line, H–O–H bent, NH3 with its third H below the N.
+  const VAL = { C: 4, N: 3, O: 2, H: 1 }, ZX = 400, ZY = 205, BL = 68;
+  function layout() {
+    const n = built.length, pos = new Array(n), bonds = [];
+    if (!n) return { pos, bonds };
+    const kinds = [...new Set(built)].sort((a, b) => VAL[b] - VAL[a]);
+    const centerKind = kinds.find(k => built.filter(e => e === k).length === 1 && VAL[k] >= n - 1 && n > 1);
+    if (centerKind && n <= 5) {
+      const ci = built.indexOf(centerKind), others = built.map((e, i) => i).filter(i => i !== ci);
+      const k = others.length, bent = centerKind === 'O' && k === 2;
+      const cy = k === 3 ? ZY - 24 : k === 4 ? ZY : bent ? ZY - 18 : ZY;
+      const dirs = k === 1 ? [[1, 0]] : k === 2 ? (bent ? [[-.8, .6], [.8, .6]] : [[-1, 0], [1, 0]]) : k === 3 ? [[-1, 0], [1, 0], [0, .85]] : [[-1, 0], [1, 0], [0, -.8], [0, .8]];
+      const cx = k === 1 ? ZX - BL / 2 : ZX;
+      pos[ci] = { x: cx, y: cy };
+      // heavier atoms take the side spots first so H fills in last
+      others.sort((a, b) => VAL[built[b]] - VAL[built[a]]).forEach((i, j) => { pos[i] = { x: cx + dirs[j][0] * BL, y: cy + dirs[j][1] * BL }; bonds.push([ci, i]); });
+    } else {
+      // no sensible centre (too many atoms or a wrong recipe): a tidy row, grouped by element
+      const order = built.map((e, i) => i).sort((a, b) => VAL[built[b]] - VAL[built[a]] || a - b);
+      order.forEach((i, j) => { pos[i] = { x: ZX + (j - (n - 1) / 2) * 62, y: ZY }; if (j) bonds.push([order[j - 1], i]); });
+    }
+    return { pos, bonds };
+  }
+  return {
+    update(dt) { pops = pops.map(p => Math.min(1, p + dt * 5)); if (stamp > 0) stamp = Math.max(.001, stamp - dt); },
+    draw(ctx, t) {
+      const p = PUZ[pi];
+      box(ctx, 40, 18, 720, 92, 8, C.card, C.ink, 2);
+      T(ctx, `LAB RESULT #${pi + 1}`, 60, 40, { size: 13, f: MONO, c: C.soft });
+      T(ctx, `${p.am} mol of ${EL[p.a].n} combined with ${p.bm} mol of ${EL[p.b].n}.`, 60, 66, { size: 24, w: 700 });
+      T(ctx, `Build ONE particle of ${p.name}.  1 mol = a fixed, huge number of atoms.`, 60, 94, { size: 16, c: C.soft });
+      // build zone
+      ctx.setLineDash([6, 6]); box(ctx, 150, 130, 500, 160, 10, null, C.line, 2); ctx.setLineDash([]);
+      T(ctx, 'Your particle', 164, 148, { size: 14, f: MONO, c: C.soft });
+      const n = built.length;
+      if (!n) T(ctx, 'empty: tap atoms below to add them', 400, 212, { size: 18, a: 'center', c: C.soft });
+      const L = layout();
+      L.bonds.forEach(([a, b]) => seg(ctx, L.pos[a].x, L.pos[a].y, L.pos[b].x, L.pos[b].y, C.ink, 4));
+      built.forEach((e, i) => { const s = .6 + .4 * easeOut(pops[i]), q = L.pos[i]; sym(ctx, e, q.x, q.y, 24 * s); T(ctx, e, q.x + 25, q.y + 22, { size: 14, f: MONO, c: C.soft }); });
+      if (stamp > 0) { ctx.save(); ctx.translate(560, 170); ctx.rotate(-.18); box(ctx, -62, -24, 124, 48, 6, null, C.ok, 4); T(ctx, 'MATCH!', 0, 2, { size: 26, w: 800, f: DISP, a: 'center', c: C.ok }); ctx.restore(); }
+      // ratio bars
+      const cnt = {}; built.forEach(e => cnt[e] = (cnt[e] || 0) + 1);
+      const ma = cnt[p.a] || 0, mb = cnt[p.b] || 0;
+      const bar = (y, a, b, lab, unit) => {
+        const u = n => typeof unit === 'function' ? unit(n) : unit;
+        T(ctx, lab, 210, y + 11, { size: 15, f: MONO, a: 'right', c: C.soft });
+        const tot = a + b, X = 222, Wd = 400;
+        if (!tot) { box(ctx, X, y, Wd, 22, 4, null, C.line, 2); return; }
+        const wa = Wd * a / tot;
+        box(ctx, X, y, wa, 22, 0, elColor(p.a)); box(ctx, X + wa, y, Wd - wa, 22, 0, elColor(p.b)); box(ctx, X, y, Wd, 22, 4, null, C.ink, 2);
+        if (wa > 70) T(ctx, `${p.a}: ${a} ${u(a)}`, X + wa / 2, y + 12, { size: 13, f: MONO, a: 'center', c: p.a === 'C' ? C.card : C.ink });
+        if (Wd - wa > 70) T(ctx, `${p.b}: ${b} ${u(b)}`, X + wa + (Wd - wa) / 2, y + 12, { size: 13, f: MONO, a: 'center', c: p.b === 'C' ? C.card : C.ink });
+      };
+      bar(306, p.am, p.bm, 'Lab', 'mol'); bar(338, ma, mb, 'Yours', n => n === 1 ? 'atom' : 'atoms');
+      const match = ma && mb && Math.abs(ma / (ma + mb) - p.am / (p.am + p.bm)) < .005;
+      T(ctx, match ? 'ratio matches ✓' : 'atom ratio', 636, 334, { size: 15, c: match ? C.ok : C.soft, w: match ? 700 : 400 });
+      // tray
+      T(ctx, 'Tap an atom to add it · tap an atom in your particle to remove it', 435, 400, { size: 15, a: 'center', c: C.soft });
+      Object.entries(TRAY).forEach(([e, [x, y]]) => { sym(ctx, e, x, y, 24); T(ctx, EL[e].n, x, y + 40, { size: 14, a: 'center', c: C.soft, f: MONO }); });
+      const hd = stick(ctx, 85, 500, 1.35, Object.assign({}, PEOPLE.dalton, { aR: 2.2, bR: .2, face: 1, cheer: stamp > .4 ? 1 : 0 }), t);
+      if (!(stamp > .4)) dot(ctx, hd.R.x + 4, hd.R.y - 8, 10, C.neutral, C.ink, 2);
+    },
+    down(q) {
+      for (const [e, [x, y]] of Object.entries(TRAY)) if (Math.hypot(q.x - x, q.y - y) < 32) { add(e); return; }
+      const n = built.length;
+      if (finished) return;
+      const L = layout();
+      for (let i = 0; i < n; i++) if (Math.hypot(q.x - L.pos[i].x, q.y - L.pos[i].y) < 28 && !stamp) { built.splice(i, 1); pops.splice(i, 1); return; }
+    },
+  };
+}
+
+/* =========================================================
+   LEVEL 3 · THOMSON · steer the cathode ray
+   ========================================================= */
+function mkThomson() {
+  const SY = 262, TG = [-46, 40, -62];
+  let V = 0, tgt = 0, hold = 0, dots = [], spawn = 0, sawUp = false, sawDown = false, metal = 'copper', metals = new Set(['copper']), drag = null, finished = false, toldMetal = false;
+  ui.tasks(['Hit all 3 targets on the glowing screen (0/3)', 'Watch which plate the beam bends toward', 'Change the cathode metal and test again']);
+  ui.say('I\'m J. J. Thomson. This glass tube has almost no air inside. A beam called a <strong>cathode ray</strong> shoots from the metal on the left. Charge the two plates to <strong>steer the beam</strong> onto the targets.');
+  ui.controls(`<label class="rng" for="tv">Plate voltage <input type="range" id="tv" min="-100" max="100" value="0"><small id="tvOut">0 V</small></label>`);
+  const tv = $('#tv');
+  // cathode metal buttons drawn in the game area; each metal has its own real-world color
+  const METALS = [['copper', '#b87333'], ['iron', '#5c5f66'], ['aluminum', '#d3d7dc'], ['gold', '#d4a72c'], ['platinum', '#9aa5b1']];
+  const MB = { w: 112, h: 38, y: 34, gap: 12 }, mbX = i => 400 - (METALS.length * MB.w + (METALS.length - 1) * MB.gap) / 2 + i * (MB.w + MB.gap);
+  const metalColor = m => METALS.find(x => x[0] === m)[1];
+  const setV = v => { V = clamp(v, -1, 1); tv.value = Math.round(V * 100); $('#tvOut').textContent = (V > 0 ? 'top +' : V < 0 ? 'top −' : '0') + (V ? ' ' + Math.abs(Math.round(V * 2000)) + ' V' : ' V'); };
+  tv.oninput = () => setV(tv.value / 100);
+  function pickMetal(m) { if (m === metal) return; metal = m; metals.add(metal); if (metals.size >= 2 && !ui.isDone(2)) { ui.check(2); ui.say(`Same beam, same bend with ${metal}! Whatever these particles are, <strong>every kind of atom</strong> has them.`); checkDone(); } else if (metals.size > 2) ui.say(`${metal[0].toUpperCase() + metal.slice(1)}: still the same beam. Electrons are in every atom.`); }
+  setV(0);
+  function beamY(x) { const a = 70 * V / 92400; if (x < 320) return SY; if (x < 460) return SY - a * (x - 320) ** 2; return SY - a * 19600 - 2 * a * 140 * (x - 460); }
+  function checkDone() { if (!finished && ui.isDone(0) && ui.isDone(1) && ui.isDone(2)) { finished = true; ui.finishLater('Explain the results', 900); } }
+  return {
+    update(dt) {
+      spawn += dt; while (spawn > .03) { spawn -= .03; dots.push({ x: 200 + rand(0, 6) }); }
+      dots.forEach(d => d.x += 480 * dt); dots = dots.filter(d => d.x < 722);
+      if (V > .3) sawUp = true; if (V < -.3) sawDown = true;
+      if (sawUp && sawDown && !ui.isDone(1)) { ui.check(1); ui.say('Every time, the beam bends <strong>toward the + plate</strong> and away from the − plate. Remember: opposite charges attract.'); checkDone(); }
+      if (tgt < 3) {
+        if (Math.abs(beamY(720) - (SY + TG[tgt])) < 6) hold += dt; else hold = Math.max(0, hold - dt * 2);
+        if (hold > .6) {
+          tgt++; hold = 0; ui.text(0, `Hit all 3 targets on the glowing screen (${tgt}/3)`); ui.cheer();
+          if (tgt === 3) { ui.check(0); if (!ui.isDone(2) && !toldMetal) { toldMetal = true; ui.say('Nice steering! Now <strong>tap a different metal</strong> at the top. Does a different metal make a different beam?'); } checkDone(); }
+        }
+      }
+    },
+    draw(ctx, t) {
+      // metal picker
+      T(ctx, 'Cathode metal', 400, 20, { size: 15, a: 'center', c: C.soft });
+      METALS.forEach(([m, col], i) => {
+        const x = mbX(i), on = m === metal;
+        box(ctx, x, MB.y, MB.w, MB.h, 8, on ? C.hl : C.card, C.ink, on ? 3 : 1.5);
+        dot(ctx, x + 18, MB.y + MB.h / 2, 8, col, C.ink, 1.5);
+        T(ctx, m, x + 32, MB.y + MB.h / 2 + 1, { size: 16, w: on ? 800 : 500, c: on ? C.hlink : C.ink });
+      });
+      T(ctx, 'deflecting plates', 390, 132, { size: 16, a: 'center', c: C.soft });
+      T(ctx, 'glowing screen', 712, 132, { size: 16, a: 'center', c: C.soft });
+      box(ctx, 50, 150, 700, 224, 110, null, C.soft, 3);
+      withA(ctx, .06, () => box(ctx, 50, 150, 700, 224, 110, C.minus));
+      // cathode & anode
+      box(ctx, 75, 212, 16, 100, 3, metalColor(metal), C.ink, 2); T(ctx, '−', 64, 200, { size: 26, w: 700, f: UIF, c: C.minus, a: 'center' });
+      box(ctx, 196, 202, 8, 52, 2, C.soft); box(ctx, 196, 270, 8, 52, 2, C.soft); T(ctx, '+', 214, 196, { size: 22, w: 700, f: UIF, c: C.plus, a: 'center' });
+      T(ctx, 'cathode', 84, 336, { size: 14, a: 'center' }); T(ctx, metal, 84, 354, { size: 13, a: 'center', c: C.soft }); T(ctx, 'anode', 200, 344, { size: 14, a: 'center', c: C.soft });
+      // plates
+      const topC = V > .02 ? C.plus : V < -.02 ? C.minus : C.neutral, botC = V > .02 ? C.minus : V < -.02 ? C.plus : C.neutral;
+      box(ctx, 320, 188, 140, 9, 2, topC, C.ink, 1.5); box(ctx, 320, 327, 140, 9, 2, botC, C.ink, 1.5);
+      if (Math.abs(V) > .02) for (let i = 0; i < 6; i++) { const x = 332 + i * 23; T(ctx, V > 0 ? '+' : '−', x, 176, { size: 18, w: 700, f: UIF, c: topC, a: 'center' }); T(ctx, V > 0 ? '−' : '+', x, 350, { size: 18, w: 700, f: UIF, c: botC, a: 'center' }); }
+      // beam
+      ctx.beginPath(); for (let x = 204; x <= 720; x += 4) { const y = beamY(x); x === 204 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      withA(ctx, .22, () => { ctx.strokeStyle = C.minus; ctx.lineWidth = 12; ctx.stroke(); });
+      ctx.strokeStyle = C.minus; ctx.lineWidth = 2.5; ctx.stroke();
+      dots.forEach(d => dot(ctx, d.x, beamY(d.x), 2.6, C.minus));
+      // screen
+      withA(ctx, .3, () => box(ctx, 720, 166, 12, 192, 3, C.ok)); box(ctx, 720, 166, 12, 192, 3, null, C.ok, 2);
+      const by = beamY(720);
+      const g = ctx.createRadialGradient(726, by, 0, 726, by, 22); g.addColorStop(0, C.ok); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(726, by, 22, 0, TAU); ctx.fill();
+      // target
+      if (tgt < 3) {
+        const ty = SY + TG[tgt];
+        // red bullseye target
+        dot(ctx, 726, ty, 12, null, C.bad, 3); dot(ctx, 726, ty, 4, C.bad);
+        seg(ctx, 706, ty, 746, ty, C.bad, 2);
+        if (hold > 0) { ctx.beginPath(); ctx.arc(726, ty, 15, -Math.PI / 2, -Math.PI / 2 + TAU * hold / .6); ctx.strokeStyle = C.ok; ctx.lineWidth = 4; ctx.stroke(); }
+        T(ctx, `target ${tgt + 1}`, 700, ty, { size: 15, a: 'right', c: C.bad, w: 700 });
+      }
+      // caption + Thomson
+      const cap = sawUp && sawDown ? 'The beam always bends toward the + plate.' : 'Drag up or down on the tube, or use the slider.';
+      T(ctx, cap, 450, 452, { size: 21, a: 'center', w: 700 });
+      stick(ctx, 110, 508, 1.05, Object.assign({}, PEOPLE.thomson, { aR: 2.3, bR: .3, face: 1, cheer: now() < cheerUntil ? 1 : 0 }), t);
+    },
+    down(p) {
+      if (p.y > MB.y - 4 && p.y < MB.y + MB.h + 4) { const i = METALS.findIndex((m, i) => p.x > mbX(i) && p.x < mbX(i) + MB.w); if (i >= 0) { pickMetal(METALS[i][0]); return; } }
+      drag = { y: p.y, v: V };
+    },
+    move(p, pressed) { if (drag && pressed) setV(drag.v - (p.y - drag.y) / 140); },
+    up() { drag = null; },
+    key(e) { const n = +e.key; if (n >= 1 && n <= METALS.length) pickMetal(METALS[n - 1][0]); if (e.key === 'ArrowUp') { setV(V + .02); e.preventDefault(); } if (e.key === 'ArrowDown') { setV(V - .02); e.preventDefault(); } },
+  };
+}
+
+/* =========================================================
+   LEVEL 4 · RUTHERFORD · gold foil scattering
+   ========================================================= */
+function mkRutherford() {
+  const FX0 = 330, FX1 = 470, R = 42, K = 180000, V0 = 270;
+  let gunY = 260, parts = [], tracks = [], nuclei = [], fired = 0, cnt = { s: 0, b: 0, back: 0 }, spray = false, sprayT = 0, marks = [], flashes = [], started = false, finished = false, toldBack = false;
+  let guard = 0;
+  while (nuclei.length < 3 && guard++ < 500) { const n = { x: rand(360, 440), y: rand(70, 450), found: false, pulse: 0 }; if (nuclei.every(m => Math.abs(m.y - n.y) > 120)) nuclei.push(n); }
+  if (nuclei.length < 3) nuclei = [{ x: 380, y: 110, found: false, pulse: 0 }, { x: 420, y: 260, found: false, pulse: 0 }, { x: 390, y: 410, found: false, pulse: 0 }];
+  const pud = []; for (let r = 0; r < 8; r++) pud.push({ x: r % 2 ? 437 : 363, y: 30 + r * 66 });
+  ui.tasks(['Fire 25 alpha particles (0/25)', 'See an alpha particle bounce back', 'Find the 3 hidden nuclei: tap the foil where you think one hides (0/3)']);
+  ui.say('I\'m Ernest Rutherford. Before we fire anything: <strong>make a prediction</strong>.');
+  ui.controls(`<button class="btn" id="rFire">Fire α</button><button class="btn ghost" id="rSpray" aria-pressed="false">Spray: off</button>
+    <label class="rng" for="rAim">Aim <input type="range" id="rAim" min="20" max="500" step="0.5" value="260"></label>`);
+  const aim = $('#rAim');
+  $('#rFire').onclick = () => fire(gunY);
+  $('#rSpray').onclick = () => { spray = !spray; const b = $('#rSpray'); b.setAttribute('aria-pressed', spray); b.textContent = 'Spray: ' + (spray ? 'on' : 'off'); };
+  aim.oninput = () => gunY = +aim.value;
+  setTimeout(() => quiz('Make a prediction', [{ q: 'Thomson\'s plum pudding model spreads positive charge thinly through each atom. If you fire fast, <b>positive</b> alpha particles at gold foil, what should happen?', o: [
+    { t: 'They zip straight through, maybe bending a tiny bit.', ok: true, why: 'That\'s what Rutherford expected too. Thin, spread-out charge shouldn\'t stop a fast alpha particle. Let\'s test it!' },
+    { t: 'Lots of them bounce back.', ok: true, why: 'Bold guess! In the plum pudding model nothing is concentrated enough to do that. Let\'s test it!' }] }],
+    () => { started = true; ui.say('Fire alpha particles at the foil. <strong>Tap the left side</strong> to fire at that height, or turn on Spray. Watch the paths: they\'ll reveal what\'s hiding in the gold.'); }), 350);
+  function fire(y) { if (!started) return; parts.push({ x: 92, y, vx: V0, vy: 0, trail: [{ x: 92, y }] }); fired++; if (fired <= 25) ui.text(0, `Fire 25 alpha particles (${Math.min(fired, 25)}/25)`); if (fired === 25) ui.check(0); }
+  function checkDone() { if (!finished && ui.isDone(0) && ui.isDone(1) && ui.isDone(2)) { finished = true; spray = false; ui.say('Most went straight through, a few bent, and some bounced back off three tiny spots. Time to explain it.'); ui.finishLater('Explain the results', 900); } }
+  function exit(p) {
+    const ang = Math.abs(Math.atan2(p.vy, p.vx)) * 180 / Math.PI;
+    const kind = ang < 10 ? 's' : ang < 90 ? 'b' : 'back';
+    cnt[kind]++; tracks.push({ pts: p.trail, life: 1, kind }); if (tracks.length > 140) tracks.shift();
+    flashes.push({ x: clamp(p.x, 4, W - 4), y: clamp(p.y, 4, H - 4), t: 0 });
+    if (kind === 'back' && !ui.isDone(1)) { ui.check(1); if (!toldBack) { toldBack = true; ui.say('It came <strong>back</strong>! It was as if you fired a 15-inch shell at tissue paper and it bounced back at you. Something tiny and powerful is in there.'); } checkDone(); }
+  }
+  return {
+    update(dt) {
+      if (spray && started) { sprayT += dt; while (sprayT > .09) { sprayT -= .09; fire(rand(15, 505)); } }
+      for (const p of parts) {
+        let rem = dt;
+        while (rem > 0) {
+          let near = 1e9; for (const n of nuclei) near = Math.min(near, Math.hypot(p.x - n.x, p.y - n.y));
+          const h = Math.min(rem, near < 22 ? .0003 : .002);
+          let ax = 0, ay = 0;
+          for (const n of nuclei) { const dx = p.x - n.x, dy = p.y - n.y, r = Math.hypot(dx, dy); if (r < R) { const q = Math.max(r, 1.5), f = K * (1 / (q * q) - 1 / (R * R)); ax += f * dx / q; ay += f * dy / q; } }
+          p.vx += ax * h; p.vy += ay * h; p.x += p.vx * h; p.y += p.vy * h; rem -= h;
+        }
+        const lt = p.trail[p.trail.length - 1]; if (Math.hypot(p.x - lt.x, p.y - lt.y) > 5) p.trail.push({ x: p.x, y: p.y });
+        if (p.x > W + 6 || p.x < -6 || p.y < -6 || p.y > H + 6) { p.dead = true; exit(p); }
+      }
+      parts = parts.filter(p => !p.dead);
+      tracks.forEach(tr => tr.life -= dt * .025); tracks = tracks.filter(tr => tr.life > 0);
+      flashes.forEach(f => f.t += dt); flashes = flashes.filter(f => f.t < .5);
+      marks.forEach(m => m.t += dt); marks = marks.filter(m => m.t < 1.4);
+      nuclei.forEach(n => n.pulse = Math.max(0, n.pulse - dt));
+    },
+    draw(ctx, t) {
+      const allFound = nuclei.every(n => n.found);
+      withA(ctx, .16, () => box(ctx, FX0, 0, FX1 - FX0, H, 0, C.gold));
+      ctx.setLineDash([6, 6]); seg(ctx, FX0, 0, FX0, H, C.gold, 2); seg(ctx, FX1, 0, FX1, H, C.gold, 2); ctx.setLineDash([]);
+      // the plum-pudding picture being tested
+      withA(ctx, allFound ? .25 : 1, () => pud.forEach(a => { withA(ctx, .1, () => dot(ctx, a.x, a.y, 36, C.plus)); withA(ctx, .35, () => dot(ctx, a.x, a.y, 36, null, C.plus, 1.5)); for (let i = 0; i < 4; i++) { const an = i * 1.7 + a.y; withA(ctx, .5, () => dot(ctx, a.x + Math.cos(an) * 20, a.y + Math.sin(an) * 18, 3, C.minus)); } }));
+      T(ctx, 'gold foil, zoomed way in', 400, 508, { size: 15, a: 'center', c: C.soft });
+      // tracks
+      tracks.forEach(tr => { ctx.beginPath(); tr.pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); withA(ctx, tr.life * (tr.kind === 's' ? .28 : .7), () => { ctx.strokeStyle = C.plus; ctx.lineWidth = tr.kind === 'back' ? 2.5 : 1.5; ctx.stroke(); }); });
+      parts.forEach(p => { ctx.beginPath(); p.trail.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.lineTo(p.x, p.y); ctx.strokeStyle = C.plus; ctx.lineWidth = 2; ctx.stroke(); dot(ctx, p.x, p.y, 4, C.plus, C.ink, 1); });
+      flashes.forEach(f => withA(ctx, 1 - f.t / .5, () => dot(ctx, f.x, f.y, 4 + f.t * 30, null, C.ok, 2.5)));
+      // nuclei
+      nuclei.forEach(n => { if (!n.found) return; ctx.setLineDash([3, 5]); dot(ctx, n.x, n.y, R, null, C.minus, 1.5); ctx.setLineDash([]); if (n.pulse > 0) withA(ctx, n.pulse, () => dot(ctx, n.x, n.y, 6 + (1 - n.pulse) * 26, null, C.plus, 3)); dot(ctx, n.x, n.y, 5, C.plus, C.ink, 1.2); });
+      marks.forEach(m => withA(ctx, 1 - m.t / 1.4, () => { seg(ctx, m.x - 7, m.y - 7, m.x + 7, m.y + 7, C.bad, 3); seg(ctx, m.x + 7, m.y - 7, m.x - 7, m.y + 7, C.bad, 3); }));
+      // source
+      ctx.setLineDash([3, 6]); withA(ctx, .5, () => seg(ctx, 92, gunY, FX0, gunY, C.plus, 1.5)); ctx.setLineDash([]);
+      box(ctx, 18, gunY - 20, 70, 40, 5, C.soft, C.ink, 2); T(ctx, 'α', 53, gunY + 1, { size: 22, w: 700, f: UIF, a: 'center', c: C.card });
+      T(ctx, 'tap here', 130, 22, { size: 15, a: 'center', c: C.soft }); T(ctx, 'to fire', 130, 40, { size: 15, a: 'center', c: C.soft });
+      T(ctx, 'tap the foil', 400, 22, { size: 15, a: 'center', c: C.soft }); T(ctx, 'to guess a nucleus', 400, 40, { size: 15, a: 'center', c: C.soft });
+      // counter
+      box(ctx, 590, 12, 196, 92, 8, C.card, C.ink, 2);
+      T(ctx, `Fired          ${fired}`, 604, 30, { size: 14, f: MONO }); T(ctx, `Straight (<10°) ${cnt.s}`, 604, 50, { size: 14, f: MONO });
+      T(ctx, `Bent           ${cnt.b}`, 604, 70, { size: 14, f: MONO }); T(ctx, `Bounced back   ${cnt.back}`, 604, 90, { size: 14, f: MONO, c: cnt.back ? C.plus : C.ink, w: cnt.back ? 700 : 500 });
+      stick(ctx, 730, 508, 1.0, Object.assign({}, PEOPLE.rutherford, { face: -1, aL: -2.1, bL: -.3, cheer: now() < cheerUntil ? 1 : 0 }), t);
+    },
+    down(p) {
+      if (!started) return;
+      if (p.x < 240) { gunY = clamp(p.y, 15, 505); aim.value = gunY; fire(gunY); return; }
+      if (p.x > FX0 - 20 && p.x < FX1 + 20) {
+        let best = null, bd = 1e9; nuclei.forEach(n => { if (!n.found) { const d = Math.hypot(n.x - p.x, n.y - p.y); if (d < bd) { bd = d; best = n; } } });
+        if (best && bd < 18) {
+          best.found = true; best.pulse = 1; const f = nuclei.filter(n => n.found).length;
+          ui.text(2, `Find the 3 hidden nuclei: tap the foil where you think one hides (${f}/3)`); ui.cheer();
+          if (f === 3) { ui.check(2); checkDone(); } else ui.say(`Found one! A <strong>tiny</strong> positive nucleus. The dashed ring shows how big its atom is. ${3 - f} to go.`);
+          if (!ui.isDone(1) && f === 3) ui.say('All found! Now <strong>aim right at a nucleus</strong> (use the Aim slider for precision) and make an alpha bounce back.');
+        } else if (!nuclei.every(n => n.found)) { marks.push({ x: p.x, y: p.y, t: 0 }); ui.say('Nothing there. Look for spots where paths <strong>bend sharply</strong>: they all point back to the same tiny place.'); }
+      }
+    },
+    key(e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); fire(gunY); } if (e.key === 'ArrowUp') { gunY = clamp(gunY - 2, 15, 505); aim.value = gunY; e.preventDefault(); } if (e.key === 'ArrowDown') { gunY = clamp(gunY + 2, 15, 505); aim.value = gunY; e.preventDefault(); } },
+  };
+}
+
+/* =========================================================
+   LEVEL 5 · BOHR · hydrogen's line spectrum
+   ========================================================= */
+function mkBohr() {
+  const CX = 225, CY = 262, Rn = n => 18 + 32 * n, SX0 = 470, SX1 = 780;
+  const BAL = [{ from: 3, nm: 656 }, { from: 4, nm: 486 }, { from: 5, nm: 434 }, { from: 6, nm: 410 }];
+  const lam = (hi, lo) => 91.18 / (1 / (lo * lo) - 1 / (hi * hi));
+  const nx = nm => SX0 + (nm - 380) / 320 * (SX1 - SX0);
+  let step = 0, n = 1, rr = Rn(1), ang = 0, jump = null, photons = [], yours = [], matched = new Set(), ghost = null, note = null, pred = -1, predMin = 700, finished = false, lampT = 0;
+  ui.tasks(['Look at glowing hydrogen through the spectroscope', 'See what Rutherford\'s model predicts', 'Make all 4 colors of hydrogen\'s light (0/4)']);
+  ui.say('I\'m Niels Bohr. When hydrogen gas glows, a spectroscope splits its light into colors. Let\'s look! <strong>Turn on the hydrogen lamp.</strong>');
+  const gen = levelGen;
+  promptCard({ eyebrow: 'Step 1 of 3', title: 'Look at glowing hydrogen', body: 'When hydrogen gas glows, a <strong>spectroscope</strong> splits its light into colors. What will we see?', btn: 'Turn on the hydrogen lamp' }, () => {
+    step = 1; lampT = 0; ui.check(0);
+    ui.say('Only <strong>4 thin colored lines</strong>, not a rainbow! Rutherford\'s model can\'t explain that.');
+    // let students see the 4 lines appear before the next card
+    setTimeout(() => {
+      if (gen !== levelGen) return;
+      promptCard({ eyebrow: 'Step 2 of 3', title: 'What does Rutherford\'s model predict?', body: 'Real hydrogen gives just <strong>4 thin lines</strong>. In Rutherford\'s model the electron can orbit at <strong>any</strong> distance. Let\'s see what light that would make.', btn: 'Show Rutherford\'s prediction' }, () => {
+        if (pred < 0) { pred = 0; ui.say('In Rutherford\'s model the electron can orbit at <strong>any</strong> distance. As it gives off light it loses energy, spirals inward, and shines every color on the way...'); }
+      });
+    }, 2200);
+  });
+  function startPlay() {
+    step = 2; n = 1; rr = Rn(1); ui.check(1);
+    ui.say('A smooth rainbow, then <strong>crash</strong>: the atom would collapse! My idea: electrons can only be in <strong>fixed orbits</strong>. Tap a ring to move the electron. Jumping <strong>down</strong> gives off light. Match hydrogen\'s 4 colors!');
+    ui.controls(`<div class="btnrow"><span class="lbl">Move electron to level:</span>${[1, 2, 3, 4, 5, 6].map(k => `<button class="btn ghost sm" data-n="${k}">${k}</button>`).join('')}</div>`);
+    ctrl.querySelectorAll('[data-n]').forEach(b => b.onclick = () => moveTo(+b.dataset.n));
+  }
+  function moveTo(m) {
+    if (step !== 2 || jump || m === n || finished) return;
+    const from = n; jump = { from, to: m, t: 0 }; n = m;
+    const ex = CX + Math.cos(ang) * Rn(from), ey = CY + Math.sin(ang) * Rn(from);
+    if (m > from) {
+      const nm = lam(m, from);
+      photons.push({ x0: 0, y0: ey, x1: ex, y1: ey, t: 0, nm, inbound: true });
+      note = { txt: `absorbed energy: jumped up ${from} → ${m}`, t: 2.2 };
+    } else {
+      const nm = lam(from, m);
+      const vis = nm >= 380 && nm <= 700;
+      photons.push({ x0: ex, y0: ey, x1: vis ? nx(nm) : 500, y1: vis ? 340 : ey - 40, t: 0, nm, vis, from, to: m });
+      if (!vis) note = { txt: `${from} → ${m}: ${nm < 380 ? 'ultraviolet' : 'infrared'}, ${Math.round(nm)} nm (invisible)`, t: 3 };
+      else note = { txt: `${from} → ${m}: ${Math.round(nm)} nm`, t: 3 };
+    }
+  }
+  function strip(ctx, y, label) {
+    T(ctx, label, SX0, y - 14, { size: 16, w: 700 });
+    box(ctx, SX0, y, SX1 - SX0, 40, 4, '#06080c', C.ink, 2);
+  }
+  function line(ctx, nm, y, a = 1) { withA(ctx, a, () => { const x = nx(nm); withA(ctx, .35, () => box(ctx, x - 5, y + 2, 10, 36, 0, wl(nm))); box(ctx, x - 1.6, y + 2, 3.2, 36, 0, wl(nm)); }); }
+  return {
+    update(dt, t) {
+      lampT += dt;
+      if (pred >= 0) {
+        pred += dt;
+        const k = clamp(pred / 3.2, 0, 1);
+        predMin = Math.min(predMin, lerp(700, 380, k));
+        if (pred > 3.9 && step === 1) startPlay();
+      }
+      ang += dt * (2.6 / n);
+      if (jump) { jump.t += dt / .35; rr = lerp(Rn(jump.from), Rn(jump.to), easeOut(jump.t)); if (jump.t >= 1) { jump = null; rr = Rn(n); } }
+      photons.forEach(p => {
+        p.t += dt / .9;
+        if (p.t >= 1 && !p.done) {
+          p.done = true;
+          if (!p.inbound && p.vis) {
+            if (!yours.includes(Math.round(p.nm))) yours.push(Math.round(p.nm));
+            const b = BAL.find(b => Math.abs(b.nm - p.nm) < 2);
+            if (b && !matched.has(b.nm)) {
+              matched.add(b.nm); ui.text(2, `Make all 4 colors of hydrogen's light (${matched.size}/4)`); ui.cheer();
+              const names = { 656: 'red', 486: 'cyan', 434: 'blue', 410: 'violet' };
+              if (matched.size < 4) ui.say(`${p.from} → ${p.to} made the <strong>${names[b.nm]}</strong> line (${b.nm} nm)! A bigger drop gives bluer light. ${4 - matched.size} to go.`);
+              else if (!finished) { finished = true; ui.check(2); ui.say('All 4 match! Each color comes from <strong>one exact jump</strong> between fixed orbits. And every visible line ends on <strong>level 2</strong>.'); ui.finishLater('Explain the results', 900); }
+            }
+          }
+        }
+      });
+      photons = photons.filter(p => p.t < 1.3);
+      if (ghost) { ghost.t -= dt; if (ghost.t <= 0) ghost = null; }
+      if (note) { note.t -= dt; if (note.t <= 0) note = null; }
+    },
+    draw(ctx, t) {
+      // rings
+      for (let k = 1; k <= 6; k++) {
+        const hi = step === 2 && k === n;
+        dot(ctx, CX, CY, Rn(k), null, hi ? C.minus : C.soft, hi ? 2.5 : 1.5);
+        T(ctx, 'n=' + k, CX + Rn(k) * .5 + 2, CY - Rn(k) * .866 - 6, { size: 12, f: MONO, c: C.soft });
+      }
+      dot(ctx, CX, CY, 9, C.plus, C.ink, 1.5); T(ctx, '+', CX, CY + .5, { size: 13, w: 700, f: UIF, c: C.card, a: 'center' });
+      // electron
+      if (pred >= 0 && step === 1) {
+        const k = clamp(pred / 3.2, 0, 1), r = lerp(Rn(6), 10, k * k), a = pred * (3 + k * 14);
+        const x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;
+        withA(ctx, .7, () => dot(ctx, x, y, 14, wl(lerp(700, 380, k))));
+        particle(ctx, x, y, 8, 'e');
+        if (pred > 3.2) T(ctx, 'CRASH! The atom collapses.', CX, 40, { size: 22, w: 700, a: 'center', c: C.plus });
+      } else {
+        const x = CX + Math.cos(ang) * rr, y = CY + Math.sin(ang) * rr;
+        particle(ctx, x, y, 9, 'e');
+      }
+      if (ghost) withA(ctx, ghost.t / 1.2, () => { ctx.setLineDash([3, 3]); dot(ctx, ghost.x, ghost.y, 9, null, C.minus, 2); ctx.setLineDash([]); seg(ctx, ghost.x - 8, ghost.y - 8, ghost.x + 8, ghost.y + 8, C.bad, 3); seg(ctx, ghost.x + 8, ghost.y - 8, ghost.x - 8, ghost.y + 8, C.bad, 3); T(ctx, 'can\'t stop between orbits!', ghost.x, ghost.y - 22, { size: 16, w: 700, a: 'center', c: C.bad }); });
+      // photons
+      photons.forEach(p => {
+        const k = clamp(p.t, 0, 1), x = lerp(p.x0, p.x1, k), y = lerp(p.y0, p.y1, k);
+        const sx = lerp(p.x0, p.x1, Math.max(0, k - .25)), sy = lerp(p.y0, p.y1, Math.max(0, k - .25));
+        const dx = x - sx, dy = y - sy, len = Math.hypot(dx, dy) || 1, nx2 = -dy / len, ny2 = dx / len;
+        const vis = p.nm >= 380 && p.nm <= 700;
+        ctx.beginPath(); for (let i = 0; i <= 24; i++) { const u = i / 24, w = Math.sin(u * 14 - t * 30) * 5; const px = sx + dx * u + nx2 * w, py = sy + dy * u + ny2 * w; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+        withA(ctx, p.t > 1 ? Math.max(0, 1 - (p.t - 1) / .3) : 1, () => { ctx.strokeStyle = vis ? wl(p.nm) : C.soft; ctx.lineWidth = 3; if (!vis) ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]); });
+      });
+      if (note) withA(ctx, Math.min(1, note.t), () => T(ctx, note.txt, CX, 505, { size: 16, a: 'center', w: 700 }));
+      // spectroscope strips
+      strip(ctx, 96, 'Real hydrogen lamp');
+      if (step >= 1) BAL.forEach((b, i) => line(ctx, b.nm, 96, clamp(lampT * 2 - i * .3, 0, 1)));
+      else T(ctx, 'lamp off', (SX0 + SX1) / 2, 117, { size: 15, a: 'center', c: '#9aa4b2', f: MONO });
+      strip(ctx, 206, 'Rutherford\'s model predicts');
+      if (pred >= 0) { const x0 = nx(predMin), x1 = nx(700); for (let x = x0; x < x1; x += 2) { const nm = 380 + (x - SX0) / (SX1 - SX0) * 320; box(ctx, x, 208, 2.4, 36, 0, wl(nm)); } }
+      strip(ctx, 316, 'Your atom');
+      yours.forEach(nm => line(ctx, nm, 316));
+      BAL.forEach(b => { if (step >= 1) { const x = nx(b.nm); ctx.setLineDash([2, 3]); withA(ctx, .5, () => seg(ctx, x, 140, x, 312, C.soft, 1)); ctx.setLineDash([]); if (matched.has(b.nm)) T(ctx, '✓', x, 372, { size: 16, w: 700, a: 'center', c: C.ok, f: UIF }); } });
+      [400, 500, 600, 700].forEach(nm => T(ctx, nm + '', nx(nm), 392, { size: 12, f: MONO, a: 'center', c: C.soft }));
+      T(ctx, 'wavelength (nm)', (SX0 + SX1) / 2, 410, { size: 12, f: MONO, a: 'center', c: C.soft });
+      stick(ctx, 720, 508, .95, Object.assign({}, PEOPLE.bohr, { face: -1, aL: -1.9, bL: -.4, cheer: now() < cheerUntil ? 1 : 0 }), t);
+    },
+    down(p) {
+      if (step !== 2) return;
+      const d = Math.hypot(p.x - CX, p.y - CY);
+      for (let k = 1; k <= 6; k++) if (Math.abs(d - Rn(k)) < 12) { moveTo(k); return; }
+      if (d > Rn(1) - 12 && d < Rn(6) + 12) { ghost = { x: p.x, y: p.y, t: 1.2 }; ui.say('Not allowed! In my model the electron can <strong>only</strong> be on an orbit, never between them. That\'s why only certain colors come out.'); }
+    },
+    key(e) { const k = +e.key; if (k >= 1 && k <= 6) moveTo(k); },
+  };
+}
+
+/* =========================================================
+   LEVEL 6 · QUANTUM · waves, uncertainty, probability
+   ========================================================= */
+function mkQuantum() {
+  let stage = 0;
+  // A: de Broglie
+  let k = 1.5, found = new Set(), lockT = 0;
+  // B: Heisenberg
+  let lamv = .5, e = { x: 360, y: 210, vx: 70, vy: 50 }, photon = null, meas = null, flashes = 0, afterBoth = 0, finishedB = false;
+  // C: Schrödinger
+  const ORB = {
+    s: { name: 's orbital', shape: 'sphere', L: 3, rho: (r, th) => Math.exp(-2 * r) },
+    p: { name: 'p orbital', shape: 'dumbbell', L: 10, rho: (r, th) => r * r * Math.exp(-r) * Math.cos(th) ** 2 },
+    d: { name: 'd orbital', shape: 'cloverleaf', L: 17, rho: (r, th) => r ** 4 * Math.exp(-2 * r / 3) * Math.sin(2 * th) ** 2 },
+  };
+  Object.values(ORB).forEach(o => { let m = 0; for (let i = 0; i <= 80; i++) for (let j = 0; j <= 80; j++) { const x = -o.L + 2 * o.L * i / 80, y = -o.L + 2 * o.L * j / 80; m = Math.max(m, o.rho(Math.hypot(x, y), Math.atan2(y, x))); } o.max = m * 1.05; });
+  // students map all three orbital shapes (s, p, d), in a random order, before moving on
+  let rounds = shuffle(['s', 'p', 'd']), round = 0, dots = [], rot = 0, revealed = false, revealT = 0, finishedC = false;
+  const DX = 12 * Math.exp(3 * lamv);
+  const dxOf = l => 12 * Math.exp(3 * l), dpOf = l => 2900 / dxOf(l);
+
+  function startA() {
+    stage = 0; speaker = 0;
+    ui.tasks(['Find 3 orbits where a whole number of electron waves fits (0/3)']);
+    ui.say('I\'m Louis de Broglie. My big idea: electrons act like <strong>waves</strong>. Slide to change how many waves wrap around the orbit. Most don\'t fit: the wave misses itself and cancels out. Find the ones that <strong>fit perfectly</strong>.', 0);
+    ui.controls(`<label class="rng" for="qk">Waves around the orbit <input type="range" id="qk" min="100" max="700" value="150"><small id="qkOut">1.50</small></label>`);
+    $('#qk').oninput = () => { k = $('#qk').value / 100; $('#qkOut').textContent = k.toFixed(2); };
+  }
+  function startB() {
+    stage = 1; speaker = 1; meas = null; photon = null;
+    ui.tasks(['Flash short-wavelength light (sharp position)', 'Flash long-wavelength light (gentle push)', 'Get BOTH fuzz bars into the green zone']);
+    ui.say('I\'m Werner Heisenberg. An electron is zooming around in this box. To <strong>see</strong> it, you must bounce light off it. Choose a wavelength and <strong>flash</strong>. Try to know exactly <em>where</em> it is and <em>how fast</em> it\'s moving.', 1);
+    ui.controls(`<label class="rng" for="ql">Light wavelength <small>short</small><input type="range" id="ql" min="0" max="100" value="50"><small>long</small></label><button class="btn" id="qFlash">Flash!</button>`);
+    $('#ql').oninput = () => lamv = $('#ql').value / 100;
+    $('#qFlash').onclick = flash;
+  }
+  function startC() {
+    stage = 2; speaker = 2; dots = []; revealed = false; rot = rand(0, Math.PI);
+    ui.tasks(['Measure the electron at least 40 times', `Name the orbital's shape (round ${round + 1} of ${rounds.length})`]);
+    ui.say(round === 0 ? 'I\'m Erwin Schrödinger. Since we can\'t track the electron\'s path, let\'s map the <strong>chances</strong>. Each measurement shows one spot where it was. Measure many times and a shape appears!' : round === rounds.length - 1 ? 'Last one! A third kind of orbital. Measure and name the shape.' : 'New atom, new orbital. Measure again and name the shape.', 2);
+    ui.controls(`<div class="btnrow"><button class="btn" id="qM1">Measure once</button><button class="btn ghost" id="qM20">Measure ×20</button></div>
+      <div class="btnrow"><span class="lbl">Shape:</span><button class="btn ghost sm" data-o="s" disabled>Sphere (s)</button><button class="btn ghost sm" data-o="p" disabled>Dumbbell (p)</button><button class="btn ghost sm" data-o="d" disabled>Cloverleaf (d)</button></div>`);
+    $('#qM1').onclick = () => measure(1); $('#qM20').onclick = () => measure(20);
+    ctrl.querySelectorAll('[data-o]').forEach(b => b.onclick = () => guess(b.dataset.o, b));
+  }
+  function flash() {
+    if (photon || finishedB) return;
+    photon = { t: 0, l: lamv };
+  }
+  function land() {
+    const l = photon.l, dx = dxOf(l), dp = dpOf(l);
+    const mx = e.x + gauss() * dx / 3, my = e.y + gauss() * dx / 3;
+    const ka = rand(0, TAU), km = dp * 1.4;
+    e.vx += Math.cos(ka) * km; e.vy += Math.sin(ka) * km;
+    const sp = Math.hypot(e.vx, e.vy); if (sp > 420) { e.vx *= 420 / sp; e.vy *= 420 / sp; } if (sp < 40) { e.vx += 40; }
+    meas = { x: mx, y: my, dx, dp, dir: Math.atan2(e.vy, e.vx), t: 0 };
+    flashes++;
+    const both = ui.isDone(0) && ui.isDone(1);
+    if (l < .2 && !ui.isDone(0)) { ui.check(0); ui.say('Short waves pin down <strong>where</strong> it is... but the hard hit sent it flying. Now its speed and direction are a total guess!', 1); }
+    else if (l > .8 && !ui.isDone(1)) { ui.check(1); ui.say('Long waves barely nudge it, so we know its motion well... but the position is a <strong>huge blur</strong>.', 1); }
+    else if (both) { afterBoth++; ui.say(afterBoth < 2 ? 'Try again. Find a wavelength that makes <strong>both</strong> bars green.' : '', 1); }
+    else ui.say('Notice the trade: a sharper position means a blurrier motion. Try the <strong>shortest</strong> and the <strong>longest</strong> wavelengths.', 1);
+    if (ui.isDone(0) && ui.isDone(1) && afterBoth >= 2 && !finishedB) {
+      finishedB = true; ui.check(2);
+      ui.say('You can\'t! And nobody can. Pinning down position blurs momentum, and the other way around. This is my <strong>uncertainty principle</strong>: Δx × Δp is never smaller than a tiny limit (h/4π). Even perfect tools can\'t beat it.', 1);
+      ui.controls(`<button class="btn go" id="qNextC">Next: Schrödinger's electron cloud →</button>`); $('#qNextC').onclick = startC;
+    }
+  }
+  function sample() {
+    const o = ORB[rounds[round]];
+    for (let i = 0; i < 4000; i++) { const x = rand(-o.L, o.L), y = rand(-o.L, o.L); const r = Math.hypot(x, y), th = Math.atan2(y, x) - rot; if (Math.random() * o.max < o.rho(r, th)) return { x: 400 + x / o.L * 215, y: 262 + y / o.L * 215, t: 0 }; }
+    return { x: 400, y: 262, t: 0 };
+  }
+  function measure(nn) {
+    if (stage !== 2 || revealed) return;
+    for (let i = 0; i < nn; i++) dots.push(sample());
+    ui.text(0, `Measure the electron at least 40 times (${Math.min(dots.length, 40)}/40)`);
+    if (dots.length >= 40 && !ui.isDone(0)) { ui.check(0); ctrl.querySelectorAll('[data-o]').forEach(b => b.disabled = false); ui.say('A shape is appearing. Each dot is a place the electron <em>was</em>. Darker = more likely. Which shape is it?', 2); }
+  }
+  function guess(o, btn) {
+    if (revealed) return;
+    const ans = rounds[round];
+    if (o !== ans) { btn.disabled = true; ui.say('Not quite. Look at where the dots bunch up. Measure more if you need to.', 2); return; }
+    revealed = true; revealT = 0; ui.check(1);
+    for (let i = 0; i < 1400; i++) dots.push(Object.assign(sample(), { t: 1 }));
+    ui.say(`Yes, a <strong>${ORB[ans].shape}</strong>: that's the ${ORB[ans].name}. We never know the electron's path, only where it's <strong>likely</strong> to be.`, 2);
+    setTimeout(() => {
+      if (!G || LEVELS[LI].key !== 'quantum') return;
+      round++;
+      if (round < rounds.length) startC();
+      else if (!finishedC) {
+        finishedC = true; speaker = 3;
+        ui.say('I\'m Paul Dirac. I combined this with Einstein\'s relativity. My equation explained the electron\'s <strong>spin</strong> and predicted <strong>antimatter</strong>: a positive twin of the electron, found in 1932.', 3);
+        ui.finish('See the quantum model');
+      }
+    }, 2600);
+  }
+  startA();
+  return {
+    update(dt, t) {
+      if (stage === 0) {
+        const near = Math.round(k);
+        if (Math.abs(k - near) < .035 && !found.has(near)) { lockT += dt; if (lockT > .5) { found.add(near); lockT = 0; ui.cheer(); ui.text(0, `Find 3 orbits where a whole number of electron waves fits (${Math.min(found.size, 3)}/3)`); if (found.size < 3) ui.say(`<strong>${near} whole waves</strong> fit! The wave joins up with itself, so it can last. Find another.`, 0); } }
+        else if (Math.abs(k - near) >= .035) lockT = 0;
+        if (found.size >= 3 && !ui.isDone(0)) {
+          ui.check(0);
+          ui.say('Only <strong>whole numbers</strong> of waves fit around the nucleus. That\'s <em>why</em> Bohr\'s orbits are fixed! But if electrons are waves, where exactly <em>is</em> one?', 0);
+          ui.controls(`<button class="btn go" id="qNextB">Next: Heisenberg's microscope →</button>`); $('#qNextB').onclick = startB;
+        }
+      }
+      if (stage === 1) {
+        e.x += e.vx * dt; e.y += e.vy * dt;
+        if (e.x < 130) { e.x = 130; e.vx = Math.abs(e.vx); } if (e.x > 590) { e.x = 590; e.vx = -Math.abs(e.vx); }
+        if (e.y < 50) { e.y = 50; e.vy = Math.abs(e.vy); } if (e.y > 370) { e.y = 370; e.vy = -Math.abs(e.vy); }
+        if (photon) { photon.t += dt / .3; if (photon.t >= 1) { land(); photon = null; } }
+        if (meas) meas.t += dt;
+      }
+      if (stage === 2) { dots.forEach(d => d.t = Math.min(1, d.t + dt * 2)); revealT += dt; }
+    },
+    draw(ctx, t) {
+      if (stage === 0) {
+        const cx = 410, cy = 255, R = 150, A = 18, near = Math.round(k), fits = Math.abs(k - near) < .035;
+        dot(ctx, cx, cy, 10, C.plus, C.ink, 1.5);
+        withA(ctx, .5, () => { ctx.setLineDash([3, 5]); dot(ctx, cx, cy, R, null, C.soft, 1.5); ctx.setLineDash([]); });
+        const ph = t * 2;
+        for (let lap = fits ? 0 : 2; lap >= 0; lap--) {
+          ctx.beginPath();
+          for (let i = 0; i <= 360; i++) { const th = (lap + i / 360) * TAU; const r = fits ? R + A * Math.sin(near * th) * Math.cos(ph * 1.4) : R + A * Math.sin(k * th - ph); const x = cx + Math.cos(th) * r, y = cy + Math.sin(th) * r; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+          withA(ctx, lap === 0 ? 1 : .22, () => { ctx.strokeStyle = fits ? C.ok : C.minus; ctx.lineWidth = lap === 0 ? 3.5 : 2; ctx.stroke(); });
+        }
+        if (!fits) { const r0 = R + A * Math.sin(-ph), r1 = R + A * Math.sin(k * TAU - ph); seg(ctx, cx + r0, cy - 3, cx + r1, cy + 3, C.bad, 4); T(ctx, 'doesn\'t join up', cx + R + 34, cy, { size: 16, c: C.bad, w: 700 }); }
+        else T(ctx, `${near} waves fit!`, cx, cy - R - 38, { size: 24, w: 700, a: 'center', c: C.ok });
+        T(ctx, `${k.toFixed(2)} waves around`, cx, cy + R + 44, { size: 20, a: 'center', f: MONO });
+        T(ctx, 'Found:', 600, 60, { size: 17, w: 700 });
+        [...found].sort((a, b) => a - b).forEach((v, i) => T(ctx, `${v} waves ✓`, 600, 88 + i * 26, { size: 17, c: C.ok, w: 700 }));
+        stick(ctx, 80, 505, 1.15, Object.assign({}, PEOPLE.debroglie, { face: 1, aR: 2.1, bR: .3, cheer: now() < cheerUntil ? 1 : 0 }), t);
+      }
+      if (stage === 1) {
+        box(ctx, 120, 40, 480, 340, 6, null, C.ink, 2);
+        T(ctx, 'an electron is somewhere in this box', 360, 24, { size: 15, a: 'center', c: C.soft });
+        // microscope
+        box(ctx, 344, 430, 32, 50, 4, C.soft, C.ink, 2); ctx.beginPath(); ctx.ellipse(360, 426, 26, 8, 0, 0, TAU); ctx.fillStyle = C.line; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+        T(ctx, 'microscope', 400, 470, { size: 15, c: C.soft });
+        if (photon) { const y = lerp(420, e.y, photon.t), x = lerp(360, e.x, photon.t); const c = wl(380 + 320 * photon.l); ctx.beginPath(); for (let i = 0; i <= 20; i++) { const u = i / 20, px = lerp(360, x, u), py = lerp(420, y, u); const w = Math.sin(u * (6 + 30 * (1 - photon.l)) - t * 40) * 4; i ? ctx.lineTo(px + w, py) : ctx.moveTo(px + w, py); } ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.stroke(); }
+        if (meas) {
+          const a = Math.max(.25, 1 - meas.t / 6);
+          withA(ctx, a, () => {
+            withA(ctx, .16, () => dot(ctx, meas.x, meas.y, meas.dx / 2, C.minus));
+            ctx.setLineDash([5, 4]); dot(ctx, meas.x, meas.y, meas.dx / 2, null, C.minus, 2); ctx.setLineDash([]);
+            dot(ctx, meas.x, meas.y, 3, C.minus);
+            const spread = clamp(meas.dp / 241 * Math.PI, .08, Math.PI), L = 70;
+            ctx.beginPath(); ctx.moveTo(meas.x, meas.y); ctx.arc(meas.x, meas.y, L, meas.dir - spread, meas.dir + spread); ctx.closePath();
+            withA(ctx, .14, () => { ctx.fillStyle = C.plus; ctx.fill(); }); ctx.strokeStyle = C.plus; ctx.lineWidth = 1.5; ctx.stroke();
+          });
+          T(ctx, 'where it was (somewhere in the blue)', 130, 396, { size: 14, c: C.minus });
+          T(ctx, 'where it\'s heading (somewhere in the red)', 130, 414, { size: 14, c: C.plus });
+        } else T(ctx, 'Pick a wavelength, then Flash!', 360, 210, { size: 22, a: 'center', c: C.soft });
+        // meters
+        const lv = photon ? photon.l : lamv, dxv = dxOf(lv), dpv = dpOf(lv);
+        const hOf = v => clamp((Math.log(v) - Math.log(8)) / (Math.log(260) - Math.log(8)), 0, 1) * 260;
+        const meter = (x, v, lab1, lab2, col) => {
+          box(ctx, x, 110, 34, 260, 3, null, C.ink, 2);
+          withA(ctx, .25, () => box(ctx, x, 370 - hOf(40), 34, hOf(40), 0, C.ok));
+          box(ctx, x + 6, 370 - hOf(v), 22, hOf(v), 2, col);
+          T(ctx, lab1, x + 17, 386, { size: 15, f: MONO, a: 'center', w: 500 }); T(ctx, lab2, x + 17, 404, { size: 13, a: 'center', c: C.soft });
+        };
+        meter(630, dxv, 'Δx', 'position', C.minus); meter(700, dpv, 'Δp', 'momentum', C.plus);
+        T(ctx, 'green = precise', 700, 92, { size: 14, a: 'center', c: C.ok });
+        T(ctx, 'fuzz', 665, 70, { size: 15, a: 'center', w: 700 });
+        stick(ctx, 250, 508, 1.0, Object.assign({}, PEOPLE.heisenberg, { face: 1, aR: 1.6, bR: .4, cheer: now() < cheerUntil ? 1 : 0 }), t);
+      }
+      if (stage === 2) {
+        box(ctx, 180, 42, 440, 440, 8, null, C.line, 2);
+        dots.forEach((d, i) => { const fresh = i >= dots.length - 1 && !revealed; withA(ctx, revealed ? .35 : .75 * d.t, () => dot(ctx, d.x, d.y, fresh ? 6 - d.t * 3.5 : revealed ? 1.6 : 2.4, C.minus)); });
+        dot(ctx, 400, 262, 5, C.plus, C.ink, 1);
+        T(ctx, `${dots.length} measurements`, 400, 28, { size: 15, f: MONO, a: 'center', c: C.soft });
+        if (!dots.length) T(ctx, 'Tap here or press Measure', 400, 300, { size: 22, a: 'center', c: C.soft });
+        if (revealed) T(ctx, `${ORB[rounds[round] || 's'] ? ORB[rounds[Math.min(round, rounds.length - 1)]].name : ''}`, 400, 504, { size: 20, a: 'center', w: 700, c: C.ok });
+        const hs = stick(ctx, 80, 505, 1.1, Object.assign({}, PEOPLE.schrodinger, { face: 1, cheer: now() < cheerUntil && speaker === 2 ? 1 : 0 }), t);
+        catBox(ctx, 132, 505, 1, t);
+        if (finishedC) stick(ctx, 715, 505, 1.1, Object.assign({}, PEOPLE.dirac, { face: -1, aL: -2.2, bL: -.3 }), t);
+      }
+    },
+    down(p) { if (stage === 2 && p.x > 180 && p.x < 620) measure(1); if (stage === 1 && p.x < 610) flash(); },
+    key(ev) { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); if (stage === 1) flash(); if (stage === 2) measure(1); } },
+  };
+}
+
+const easeInOut = t => { t = clamp(t, 0, 1); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+/* ---------- periodic table (used by the Chadwick builder) ---------- */
+const PT_SYM = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
+const PT_NAME = ['', 'Hydrogen', 'Helium', 'Lithium', 'Beryllium', 'Boron', 'Carbon', 'Nitrogen', 'Oxygen', 'Fluorine', 'Neon', 'Sodium', 'Magnesium', 'Aluminum', 'Silicon', 'Phosphorus', 'Sulfur', 'Chlorine', 'Argon', 'Potassium', 'Calcium'];
+// [row, column] of element Z in the main table (the f-block sits under group 3)
+function ptCell(Z) {
+  if (Z === 1) return [0, 0]; if (Z === 2) return [0, 17];
+  const rows = [[3, 10], [11, 18], [19, 36], [37, 54], [55, 86], [87, 118]];
+  for (let r = 0; r < rows.length; r++) {
+    const [a, b] = rows[r]; if (Z < a || Z > b) continue; const i = Z - a, row = r + 1;
+    if (row <= 2) return [row, i < 2 ? i : i + 10];
+    if (row <= 4) return [row, i];
+    if (i < 3) return [row, i];
+    if (i < 17) return [row, 2];          // lanthanides / actinides
+    return [row, i - 14];
+  }
+  return [0, 0];
+}
+function drawPeriodic(ctx, ox, oy, cw, ch, o, t) {
+  const at = Z => { const [r, c] = ptCell(Z); return { x: ox + c * cw, y: oy + r * ch }; };
+  const passed = Math.floor(o.pos || 0);
+  for (let Z = 1; Z <= 118; Z++) {
+    if ((Z > 57 && Z <= 71) || (Z > 89 && Z <= 103)) continue;
+    const p = at(Z), counted = Z <= passed;
+    box(ctx, p.x + .5, p.y + .5, cw - 1, ch - 1, 1.5, C.card, Z === o.target ? C.ink : C.line, Z === o.target ? 1.4 : .8);
+    if (counted) withA(ctx, .2, () => box(ctx, p.x + .5, p.y + .5, cw - 1, ch - 1, 1.5, C.bad));
+    T(ctx, PT_SYM[Z - 1], p.x + cw / 2, p.y + ch / 2 + .5, { size: Z <= 36 ? 7.5 : 6.5, a: 'center', c: counted ? C.ink : C.soft, w: counted ? 700 : 400 });
+  }
+  if (o.pos >= 1) {
+    // the red box walks 1, 2, 3 … up to the proton count
+    const i = Math.floor(o.pos), fr = o.pos - i, f = easeInOut(fr), a = at(i), b = fr > 0 ? at(i + 1) : a;
+    const x = lerp(a.x, b.x, f), y = lerp(a.y, b.y, f), pulse = 2.2 + Math.sin(t * 8) * .6;
+    box(ctx, x - 1.5, y - 1.5, cw + 3, ch + 3, 3, null, C.bad, pulse);
+  }
+}
+
+/* =========================================================
+   LEVEL 7 · CHADWICK · the neutral particle
+   ========================================================= */
+function mkChadwick() {
+  const ELN = ['', 'hydrogen', 'helium', 'lithium', 'beryllium', 'boron', 'carbon', 'nitrogen', 'oxygen', 'fluorine', 'neon'];
+  const TGT = [
+    { name: 'Helium-4', Z: 2, A: 4, say: 'Helium has a +2 charge, so 2 protons. But it weighs as much as <strong>4</strong> protons. Before 1932, nobody knew why. Build it!', done: 'The missing mass was <strong>2 neutrons</strong>! Mass number = protons + neutrons = 4.' },
+    { name: 'Lithium-7', Z: 3, A: 7, say: 'Lithium-7: 3 protons, and a mass number of 7. How many neutrons?', done: '3 protons + 4 neutrons = 7. The protons decide the element.' },
+    { name: 'Carbon-12', Z: 6, A: 12, say: 'Carbon-12, the carbon in your body.', done: 'Carbon-12: 6 protons, 6 neutrons.' },
+    { name: 'Carbon-14', Z: 6, A: 14, say: 'Carbon-14: still carbon, but heavier. What changes?', done: 'Same 6 protons, but 8 neutrons. Same element, different mass: an <strong>isotope</strong>. Scientists use carbon-14 to date fossils!' },
+  ];
+  let stage = 0, plates = false, wax = false, platesT = 0, clicks = 0, alphas = [], rays = [], protons = [], spawnA = 0, spawnR = 0, askReady = false;
+  let nuc = [], ti = 0, matchT = -1, finished = false, ptZ = 0, ptPos = 0;
+  ui.tasks(['Switch on the charged plates. Do the mystery rays bend?', 'Put paraffin wax in the path. What comes out?', 'Identify the mystery rays']);
+  ui.say('I\'m James Chadwick. When alpha particles hit beryllium, it gives off <strong>mystery rays</strong> that are very hard to detect. Let\'s test them like detectives.');
+  ui.controls(`<label class="chk" for="cP"><input type="checkbox" id="cP"> Charged plates</label><label class="chk" for="cW"><input type="checkbox" id="cW"> Paraffin wax</label>`);
+  $('#cP').onchange = () => { plates = $('#cP').checked; platesT = 0; };
+  $('#cW').onchange = () => { wax = $('#cW').checked; };
+  function askQuiz() {
+    quiz('Think like Chadwick', [{ q: 'The mystery rays did <b>not bend</b> between charged plates. But they knocked protons out of wax <b>hard</b>, like one billiard ball hitting another. What are they?', o: [
+      { t: 'A neutral particle about as heavy as a proton.', ok: true, why: 'Yes! No charge, so no bending. About a proton\'s mass, so it can knock a proton out at full speed. Chadwick named it the <b>neutron</b>.' },
+      { t: 'Electrons.', why: 'Electrons are charged, so they would bend between the plates. They\'re also far too light to knock out a proton that hard.' },
+      { t: 'Protons.', why: 'Protons are positive. They would bend toward the negative plate.' },
+      { t: 'A very energetic kind of light (gamma rays).', why: 'That was the popular guess! But light with enough punch to kick protons that hard would need far more energy than the reaction could give.' }] }],
+      () => { ui.check(2); startB(); });
+  }
+  function startB() {
+    stage = 1; ti = 0; nuc = [];
+    ui.tasks(TGT.map(t => 'Build ' + t.name));
+    ui.say('Neutrons live in the <strong>nucleus</strong> with the protons. ' + TGT[0].say);
+    ui.controls(`<div class="btnrow"><span class="lbl">Protons</span><button class="btn ghost sm" id="pAdd">+ add</button><button class="btn ghost sm" id="pRem">− remove</button></div>
+      <div class="btnrow"><span class="lbl">Neutrons</span><button class="btn ghost sm" id="nAdd">+ add</button><button class="btn ghost sm" id="nRem">− remove</button></div>`);
+    $('#pAdd').onclick = () => addN('p'); $('#nAdd').onclick = () => addN('n');
+    $('#pRem').onclick = () => remN('p'); $('#nRem').onclick = () => remN('n');
+  }
+  function addN(kind) { if (stage !== 1 || matchT >= 0 || finished || nuc.length >= 20) return; nuc.push({ kind, pop: 0 }); test(); }
+  function remN(kind) { if (stage !== 1 || matchT >= 0 || finished) return; for (let i = nuc.length - 1; i >= 0; i--) if (nuc[i].kind === kind) { nuc.splice(i, 1); break; } test(); }
+  function test() {
+    const Z = nuc.filter(n => n.kind === 'p').length, A = nuc.length, tg = TGT[ti];
+    if (Z === tg.Z && A === tg.A) { matchT = 0; ui.check(ti); ui.say(tg.done); }
+  }
+  return {
+    update(dt) {
+      if (stage === 0) {
+        spawnA += dt; while (spawnA > .16) { spawnA -= .16; alphas.push({ x: 110, y: 220 + rand(-6, 6) }); }
+        alphas.forEach(a => a.x += 260 * dt); alphas = alphas.filter(a => { if (a.x > 200) { rays.push({ x: 232, y: 220 + rand(-10, 10) }); return false; } return true; });
+        rays.forEach(r => r.x += 300 * dt);
+        rays = rays.filter(r => {
+          if (wax && r.x > 560) { if (Math.random() < .55) protons.push({ x: 602, y: r.y, vx: 380, vy: rand(-40, 40) }); return false; }
+          return r.x < 810;
+        });
+        protons.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; });
+        protons = protons.filter(p => { if (p.x > 705 && !p.counted) { p.counted = true; clicks++; } return p.x < 800; });
+        if (plates) { platesT += dt; if (platesT > 1.6 && !ui.isDone(0)) { ui.check(0); ui.say('No bending at all! Charged particles would curve. These rays have <strong>no electric charge</strong>.'); } }
+        if (wax && clicks > 0 && !ui.isDone(1)) { ui.check(1); ui.say('The rays slam into the wax and knock out <strong>protons</strong> at high speed. To hit that hard, the mystery particle must be about as <strong>heavy as a proton</strong>.'); }
+        if (ui.isDone(0) && ui.isDone(1) && !askReady) { askReady = true; ui.controls(`<button class="btn go" id="cAsk">Identify the mystery rays →</button>`); $('#cAsk').onclick = askQuiz; }
+      } else {
+        nuc.forEach(n => n.pop = Math.min(1, n.pop + dt * 5));
+        // periodic-table cursor: starts on hydrogen, then steps one element forward (or back) per proton added (or removed)
+        const Zn = nuc.filter(n => n.kind === 'p').length;
+        if (Zn !== ptZ) { if (!ptZ) ptPos = 1; ptZ = Zn; }
+        if (!ptZ) ptPos = 0; else { const d = ptZ - ptPos; ptPos += Math.sign(d) * Math.min(Math.abs(d), dt * 4); }
+        if (matchT >= 0) {
+          matchT += dt;
+          if (matchT > 2.2) {
+            matchT = -1; ti++;
+            if (ti >= TGT.length) { ti = TGT.length - 1; finished = true; ui.say('The nucleus holds <strong>protons and neutrons</strong>. Protons set the element. Neutrons add mass and make isotopes.'); ui.finish('See Chadwick\'s model'); }
+            else { nuc = []; ui.say(TGT[ti].say); }
+          }
+        }
+      }
+    },
+    draw(ctx, t) {
+      if (stage === 0) {
+        box(ctx, 50, 196, 60, 48, 5, C.soft, C.ink, 2); T(ctx, 'polonium', 80, 262, { size: 14, a: 'center', c: C.soft }); T(ctx, '(alpha source)', 80, 278, { size: 13, a: 'center', c: C.soft });
+        box(ctx, 200, 186, 32, 68, 3, C.line, C.ink, 2); T(ctx, 'beryllium', 216, 172, { size: 14, a: 'center', c: C.soft });
+        alphas.forEach(a => particle(ctx, a.x, a.y, 5, 'p'));
+        rays.forEach(r => { dot(ctx, r.x, r.y, 5, C.neutral, C.ink, 1); T(ctx, '?', r.x, r.y - 11, { size: 11, a: 'center', c: C.soft, f: UIF, w: 700 }); });
+        if (plates) {
+          box(ctx, 320, 150, 130, 9, 2, C.plus, C.ink, 1.5); box(ctx, 320, 281, 130, 9, 2, C.minus, C.ink, 1.5);
+          for (let i = 0; i < 5; i++) { T(ctx, '+', 334 + i * 25, 140, { size: 16, w: 700, f: UIF, c: C.plus, a: 'center' }); T(ctx, '−', 334 + i * 25, 302, { size: 16, w: 700, f: UIF, c: C.minus, a: 'center' }); }
+          ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.moveTo(300, 220); ctx.quadraticCurveTo(400, 216, 470, 166); withA(ctx, .8, () => { ctx.strokeStyle = C.minus; ctx.lineWidth = 2; ctx.stroke(); }); ctx.setLineDash([]);
+          T(ctx, 'an electron beam would curve like this', 470, 156, { size: 14, c: C.minus });
+        }
+        if (wax) { box(ctx, 560, 180, 40, 80, 4, C.card, C.ink, 2); T(ctx, 'paraffin wax', 580, 274, { size: 14, a: 'center', c: C.soft }); }
+        protons.forEach(p => particle(ctx, p.x, p.y, 6, 'p'));
+        box(ctx, 705, 188, 66, 64, 6, null, C.ink, 2); T(ctx, 'detector', 738, 176, { size: 14, a: 'center', c: C.soft });
+        T(ctx, clicks + '', 738, 222, { size: 26, w: 700, f: MONO, a: 'center', c: clicks ? C.plus : C.soft });
+        T(ctx, wax ? 'protons set off the detector' : 'neutral rays slip through unnoticed', 738, 268, { size: 13, a: 'center', c: C.soft });
+        const msg = !ui.isDone(0) ? 'Turn on the charged plates.' : !ui.isDone(1) ? 'Now put paraffin wax in the path.' : 'No charge, but a heavy punch. What could it be?';
+        T(ctx, msg, 470, 400, { size: 22, a: 'center', w: 700 });
+        stick(ctx, 110, 506, 1.05, Object.assign({}, PEOPLE.chadwick, { face: 1, aR: 2.2, bR: .3, cheer: now() < cheerUntil ? 1 : 0 }), t);
+      } else {
+        const tg = TGT[ti], Z = nuc.filter(n => n.kind === 'p').length, N = nuc.length - Z;
+        box(ctx, 230, 10, 340, 96, 8, C.card, C.ink, 2);
+        T(ctx, 'BUILD THIS NUCLEUS', 400, 28, { size: 12, f: MONO, a: 'center', c: C.soft });
+        T(ctx, tg.name, 400, 54, { size: 28, w: 800, f: DISP, a: 'center' });
+        T(ctx, `${tg.Z} protons   ·   atomic mass ${tg.A}`, 400, 88, { size: 17, f: MONO, a: 'center', w: 700 });
+        // piles
+        for (let i = 0; i < 7; i++) particle(ctx, 95 + (i % 3) * 22 - (i > 5 ? -22 : 0), 250 + Math.floor(i / 3) * 20 - 20, 11, 'p');
+        T(ctx, 'protons (+)', 117, 312, { size: 16, a: 'center', w: 700 }); T(ctx, 'tap to add', 117, 332, { size: 14, a: 'center', c: C.soft });
+        for (let i = 0; i < 7; i++) particle(ctx, 663 + (i % 3) * 22 - (i > 5 ? -22 : 0), 250 + Math.floor(i / 3) * 20 - 20, 11, 'n');
+        T(ctx, 'neutrons', 685, 312, { size: 16, a: 'center', w: 700 }); T(ctx, 'tap to add', 685, 332, { size: 14, a: 'center', c: C.soft });
+        // nucleus
+        withA(ctx, .08, () => dot(ctx, 400, 240, 120, C.minus));
+        nuc.forEach((n, i) => { const r = 14 * Math.sqrt(i + .5), a = i * 2.39996, s = .5 + .5 * easeOut(n.pop); particle(ctx, 400 + Math.cos(a) * r + Math.sin(t * 6 + i) * .8, 240 + Math.sin(a) * r, 13 * s, n.kind); });
+        if (!nuc.length) T(ctx, 'empty nucleus', 400, 240, { size: 18, a: 'center', c: C.soft });
+        if (matchT >= 0) { ctx.save(); ctx.translate(520, 150); ctx.rotate(-.15); box(ctx, -60, -22, 120, 44, 6, null, C.ok, 4); T(ctx, 'MATCH!', 0, 2, { size: 24, w: 800, f: DISP, a: 'center', c: C.ok }); ctx.restore(); }
+        // readout
+        box(ctx, 150, 392, 500, 84, 8, C.card, C.ink, 2);
+        T(ctx, `Element: ${Z ? (ELN[Z] || 'element ' + Z) : 'none yet'}`, 170, 414, { size: 18, w: 700 });
+        T(ctx, `${Z} protons + ${N} neutrons = mass number ${Z + N}`, 170, 440, { size: 16, f: MONO });
+        T(ctx, `Charge: +${Z}   (protons decide the element)`, 170, 462, { size: 14, c: C.soft });
+        stick(ctx, 740, 506, .95, Object.assign({}, PEOPLE.chadwick, { face: -1, cheer: now() < cheerUntil ? 1 : 0 }), t);
+      }
+    },
+    portrait(ctx, t) {
+      if (stage !== 1) return false;
+      drawPeriodic(ctx, 5, 4, 17.2, 16.5, { pos: ptPos, Z: ptZ, target: TGT[ti].Z }, t);
+      const counting = ptZ && ptPos !== ptZ, k = Math.round(ptPos);
+      if (!ptZ) T(ctx, 'Add protons to find the element', 160, 140, { size: 14, a: 'center', c: C.soft });
+      else {
+        T(ctx, counting ? `counting protons… ${k}` : `${ptZ} · ${PT_SYM[ptZ - 1]} · ${PT_NAME[ptZ] || ''}`, 160, 138, { size: 16, w: 800, a: 'center', c: counting ? C.bad : C.ink });
+        T(ctx, `${ptZ} proton${ptZ === 1 ? '' : 's'} = element number ${ptZ}`, 160, 158, { size: 12, a: 'center', c: C.soft });
+      }
+      return true;
+    },
+    down(p) {
+      if (stage !== 1) return;
+      if (Math.hypot(p.x - 117, p.y - 260) < 60) { addN('p'); return; }
+      if (Math.hypot(p.x - 685, p.y - 260) < 60) { addN('n'); return; }
+      for (let i = nuc.length - 1; i >= 0; i--) { const r = 14 * Math.sqrt(i + .5), a = i * 2.39996; if (Math.hypot(p.x - (400 + Math.cos(a) * r), p.y - (240 + Math.sin(a) * r)) < 13 && matchT < 0) { nuc.splice(i, 1); test(); return; } }
+    },
+  };
+}
+
+/* =========================================================
+   LEVEL 8 · MAYER · shells & magic numbers
+   ========================================================= */
+function mkMayer() {
+  // a 5th shell (holds 22, full at 50) so copper's 29th proton has somewhere to sit
+  const CAP = [2, 6, 12, 8, 22], MAG = [2, 8, 20, 28, 50], RAD = [34, 78, 124, 168, 212], CX = 430, CY = 266, MAG4 = MAG.slice(0, 4);
+  const NAME = { 2: 'helium', 8: 'oxygen', 20: 'calcium', 28: 'nickel' };
+  const PAIRS = [[2, 'Helium', 3, 'Lithium'], [8, 'Oxygen', 9, 'Fluorine'], [8, 'Oxygen', 7, 'Nitrogen'], [20, 'Calcium', 21, 'Scandium'], [20, 'Calcium', 19, 'Potassium'], [28, 'Nickel', 29, 'Copper']];
+  const GOAL = 5;
+  let stage = 0, p = 0, drops = [], banner = null, saidLonely = false;
+  let rounds = [], ri = 0, right = 0, answered = null, shakeT = 0, finished = false;
+  const startOf = s => s ? MAG[s - 1] : 0;
+  // which shell is being filled right now, and how many protons are in it
+  function state(n) {
+    let s = 0; while (s < 4 && n >= MAG[s]) s++;
+    return { s, inNow: n - startOf(s), full: MAG.includes(n) };
+  }
+  function seat(s, j, k, t) { const a = j / CAP[s] * TAU - Math.PI / 2 + t * (s % 2 ? -.12 : .1); return { x: Math.cos(a) * RAD[s] * k, y: Math.sin(a) * RAD[s] * k }; }
+  function nucleus(ctx, cx, cy, n, k, t, o = {}) {
+    const st = state(n), partial = n > 0 && !st.full;
+    // a half-empty outer shell wobbles; a lonely proton in a new shell wobbles most
+    const amp = partial ? (1.5 + 4 * (1 - st.inNow / CAP[st.s])) * k : 0;
+    ctx.save(); ctx.translate(cx + Math.sin(t * 27) * amp, cy + Math.cos(t * 31) * amp * .6);
+    const last = o.all ? 3 : st.full ? MAG.indexOf(n) : st.s;
+    for (let s = 0; s <= last; s++) {
+      const R = RAD[s] * k, isFull = n >= MAG[s];
+      if (isFull) { withA(ctx, .12, () => { ctx.beginPath(); ctx.arc(0, 0, R + 12 * k, 0, TAU); if (s) ctx.arc(0, 0, RAD[s - 1] * k + 12 * k, 0, TAU, true); ctx.fillStyle = C.ok; ctx.fill(); }); dot(ctx, 0, 0, R, null, C.ok, 3); }
+      else { const bad = o.reveal && s === st.s; ctx.setLineDash([4, 5]); dot(ctx, 0, 0, R, null, bad ? C.bad : C.line, bad ? 3 : 1.5); ctx.setLineDash([]); }
+      for (let j = 0; j < CAP[s]; j++) {
+        const i = startOf(s) + j, q = seat(s, j, k, t);
+        if (i < n) {
+          const d = o.drops && o.drops.find(d => d.i === i);
+          if (d && d.t < 0) continue;
+          let x = q.x, y = q.y;
+          if (d) { const e = easeOut(Math.min(1, d.t)); x = lerp(q.x * 2.4, q.x, e); y = lerp(-cy - 20, q.y, e); }
+          particle(ctx, x, y, 10 * k, 'p');
+        } else { ctx.setLineDash([2, 3]); dot(ctx, q.x, q.y, 9 * k, null, o.reveal && s === st.s ? C.bad : C.line, 1.5); ctx.setLineDash([]); }
+      }
+    }
+    ctx.restore();
+  }
+
+  ui.tasks(MAG4.map((m, i) => `Fill shell ${i + 1}`));
+  ui.say('I\'m Maria Goeppert Mayer. Some nuclei are <strong>extra stable</strong>, and nobody knew why. My idea: inside the nucleus, protons sit in <strong>shells</strong>, like rings of seats. Add protons and watch what happens when a shell fills up.');
+  ui.controls(`<button class="btn" id="mAdd">Add a proton</button><button class="btn ghost" id="mFill">Fill this shell</button>`);
+  $('#mAdd').onclick = () => add(1);
+  $('#mFill').onclick = () => { if (p >= 28) return; const st = state(p); add(CAP[st.s] - st.inNow); };
+  function add(nn) {
+    if (stage !== 0 || p >= 28) return;
+    for (let k = 0; k < nn && p < 28; k++) {
+      drops.push({ i: p, t: -k * .08 }); p++;
+      const si = MAG.indexOf(p);
+      if (si >= 0) {
+        banner = { txt: `Shell ${si + 1} full at ${p}!`, t: 2.2 };
+        ui.text(si, `Fill shell ${si + 1}: full at ${p}`); ui.check(si); ui.cheer();
+        const lines = {
+          2: 'Shell 1 is full with <strong>2</strong> protons, like <strong>helium</strong>. See how it stopped wobbling? A full shell is calm and stable.',
+          8: 'Shell 2 full at <strong>8</strong>: <strong>oxygen</strong>. Calm again!',
+          20: 'Shell 3 full at <strong>20</strong>: <strong>calcium</strong>. Stable again.',
+          28: 'Full at <strong>28</strong>: <strong>nickel</strong>. These special numbers (2, 8, 20, 28, and more) are called <strong>magic numbers</strong>. Neutrons fill their own shells the same way.' };
+        ui.say(lines[p]);
+        if (p === 28) { ui.controls(`<button class="btn go" id="mNext">Next: which is more stable? →</button>`); $('#mNext').onclick = startB; }
+        return;
+      }
+      if (MAG.includes(p - 1) && k === nn - 1) {
+        ui.say(saidLonely ? 'A new shell has started, and the wobbling is back.' : 'Uh oh. The new proton is <strong>alone</strong> in the next shell, and the nucleus <strong>wobbles</strong>. A lonely proton is easy to knock out. Keep filling!');
+        saidLonely = true;
+      }
+    }
+  }
+  function startB() {
+    stage = 1; rounds = shuffle(PAIRS.slice()).map(r => ({ r, magicLeft: Math.random() < .5 })); ri = 0; right = 0; answered = null;
+    ui.tasks([`Pick the more stable nucleus (0/${GOAL})`]);
+    ui.say('Your turn to be the scientist. Two nuclei. <strong>Tap the one that\'s more stable.</strong> Look at the outer shell: is it full, or does it have empty seats or a lonely proton?');
+    ui.controls('');
+  }
+  function pick(left) {
+    if (finished || answered) return;
+    const R = rounds[ri % rounds.length], [mn, mName, on, oName] = R.r;
+    if (left === R.magicLeft) {
+      right++; answered = { ok: true, t: 0 }; ui.cheer();
+      ui.text(0, `Pick the more stable nucleus (${right}/${GOAL})`);
+      const why = on > mn ? `has a <strong>lonely proton</strong> starting a new shell` : `has an <strong>empty seat</strong> in its outer shell`;
+      ui.say(`Yes! ${mName} (${mn}) has a <strong>full</strong> outer shell. ${oName} ${why}, so it's less stable.`);
+      if (right >= GOAL) { finished = true; ui.check(0); setTimeout(() => { if (!G || LEVELS[LI].key !== 'mayer') return; ui.say('You see it now: <strong>full shells make a nucleus stable</strong>. That\'s the nuclear shell model, and it won me the Nobel Prize in 1963.'); ui.finish('See Mayer\'s model'); }, 1500); }
+      else setTimeout(() => { if (!G || LEVELS[LI].key !== 'mayer') return; ri++; answered = null; ui.say('Next pair. Which one is more stable?'); }, 2000);
+    } else {
+      shakeT = .5; answered = { ok: false, t: 0 };
+      ui.say(`Not that one. Look at its outer shell, the dashed red ring: it isn't full. The stable one has <strong>no empty seats and no lonely protons</strong>.`);
+      setTimeout(() => { if (answered && !answered.ok) answered = null; }, 1600);
+    }
+  }
+  return {
+    update(dt) {
+      drops.forEach(d => d.t += dt / .4); drops = drops.filter(d => d.t < 1.2);
+      if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+      shakeT = Math.max(0, shakeT - dt);
+    },
+    draw(ctx, t) {
+      if (stage === 0) {
+        nucleus(ctx, CX, CY, p, 1, t, { drops, all: true });
+        stick(ctx, 105, 500, 1.5, Object.assign({}, PEOPLE.mayer, { face: 1, aR: 2.3, bR: .2, cheer: now() < cheerUntil ? 1 : 0 }), t);
+        // right panel: count, a simple stability meter, and the shells found so far
+        T(ctx, 'protons', 700, 80, { size: 16, a: 'center', c: C.soft });
+        T(ctx, String(p), 700, 124, { size: 56, w: 800, f: DISP, a: 'center' });
+        const st = state(p), calm = p === 0 ? 0 : st.full ? 1 : .15 + .55 * st.inNow / CAP[st.s];
+        T(ctx, 'stability', 700, 182, { size: 16, a: 'center', c: C.soft });
+        box(ctx, 625, 196, 150, 18, 9, C.card, C.ink, 2);
+        if (calm) box(ctx, 627, 198, 146 * calm, 14, 7, st.full ? C.ok : C.gold);
+        T(ctx, 'wobbly', 625, 230, { size: 13, c: C.soft }); T(ctx, 'rock solid', 775, 230, { size: 13, a: 'right', c: C.soft });
+        T(ctx, 'Full shells', 700, 286, { size: 16, a: 'center', c: C.soft });
+        MAG4.forEach((m, i) => { const got = p >= m, y = 318 + i * 34; box(ctx, 630, y - 14, 140, 28, 14, got ? C.ok : null, got ? C.ok : C.line, 2); T(ctx, got ? `${m} · ${NAME[m]}` : '?', 700, y + 1, { size: 16, a: 'center', w: 700, c: got ? C.card : C.soft }); });
+        if (p === 0) T(ctx, 'Tap anywhere to add a proton', CX, 488, { size: 18, a: 'center', c: C.soft });
+        if (banner) { const a = Math.min(1, banner.t * 2); ctx.save(); ctx.globalAlpha = a; ctx.translate(CX, 50); ctx.rotate(-.04); box(ctx, -150, -26, 300, 52, 10, C.hl, C.ink, 2.5); T(ctx, banner.txt, 0, 2, { size: 26, w: 800, f: DISP, a: 'center', c: C.hlink }); ctx.restore(); }
+      } else {
+        const R = rounds[ri % rounds.length], [mn, mName, on, oName] = R.r;
+        const L = R.magicLeft ? [mn, mName] : [on, oName], Rt = R.magicLeft ? [on, oName] : [mn, mName];
+        // same scale for both nuclei, sized so the bigger one fits its card
+        const outer = n => { const st = state(n); return RAD[st.full ? MAG.indexOf(n) : st.s]; };
+        const kPair = Math.min(.72, 122 / Math.max(outer(mn), outer(on)));
+        T(ctx, 'Which nucleus is more stable?', 400, 34, { size: 24, w: 800, f: DISP, a: 'center' });
+        T(ctx, `${Math.min(right, GOAL)} / ${GOAL}`, 770, 34, { size: 16, f: MONO, a: 'right', c: C.soft });
+        [[L, 240, true], [Rt, 600, false]].forEach(([[n, name], x, isLeft]) => {
+          const chosenWrong = answered && !answered.ok && shakeT > 0 && isLeft !== R.magicLeft;
+          const isMagic = MAG.includes(n), show = !!answered;
+          box(ctx, x - 150, 62, 300, 380, 14, C.card, show && answered.ok && isMagic ? C.ok : C.line, show && answered.ok && isMagic ? 4 : 2);
+          T(ctx, name, x, 96, { size: 28, w: 800, f: DISP, a: 'center' });
+          nucleus(ctx, x + (chosenWrong ? Math.sin(shakeT * 70) * 6 : 0), 258, n, kPair, t, { reveal: show && !isMagic });
+          T(ctx, `${n} protons`, x, 412, { size: 17, a: 'center', c: C.soft, f: MONO });
+          if (show && answered.ok && isMagic) T(ctx, 'full shell ✓', x, 384, { size: 17, a: 'center', w: 700, c: C.ok });
+        });
+        stick(ctx, 400, 512, .9, Object.assign({}, PEOPLE.mayer, { face: 1, aR: 2.3, bR: .2, cheer: now() < cheerUntil ? 1 : 0 }), t);
+      }
+    },
+    down(q) {
+      if (stage === 0) { add(1); return; }
+      if (q.y > 62 && q.y < 442) { if (q.x > 90 && q.x < 390) pick(true); else if (q.x > 450 && q.x < 750) pick(false); }
+    },
+    key(e) { if (stage === 0 && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); add(1); } },
+  };
+}
+
+/* ---------- boot ---------- */
+route();
+requestAnimationFrame(frame);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(readColors);
+})();
+</script>
+
+</html>
