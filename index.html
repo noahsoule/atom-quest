@@ -525,7 +525,7 @@ const LEVELS = [
   { key: 'mayer', year: '1949', people: ['mayer'], names: 'Maria Goeppert Mayer', title: 'Nuclear Shell Model', make: mkMayer,
     model: { title: 'Nuclear Shell Model', before: 'chadwick',
       desc: 'Mayer showed that protons and neutrons inside the nucleus are arranged in energy levels, or shells, a bit like electrons around an atom. Nuclei with completely full shells are extra stable.',
-      bullets: ['Protons and neutrons each fill their own shells inside the nucleus.', 'Full shells happen at the magic numbers 2, 8, 20, 28, 50, 82 and 126. Those nuclei are especially stable.', 'Mayer compared protons and neutrons to couples waltzing around a ballroom: each couple circles the room while also spinning, and that is what sets the size of each shell.', 'Mayer shared the 1963 Nobel Prize in Physics for this work.'] } },
+      bullets: ['Protons and neutrons each fill their own shells inside the nucleus.', 'Full shells happen at the magic numbers 2, 8, 20, 28, 50, 82 and 126. Those nuclei are especially stable.', 'These nuclear shells are <b>not</b> the electron shells that shape the periodic table. Electron shells are full at 2, 10, 18, 36 (the noble gases: He, Ne, Ar, Kr). Nuclear shells fill at their own numbers.', 'Mayer compared protons and neutrons to couples waltzing around a ballroom: each couple circles the room while also spinning, and that is what sets the size of each shell.', 'Mayer shared the 1963 Nobel Prize in Physics for this work.'] } },
 ];
 
 /* ---------- app state & UI ---------- */
@@ -1681,7 +1681,7 @@ function mkMayer() {
   }
 
   ui.tasks(MAG4.map((m, i) => `Fill shell ${i + 1}`));
-  ui.say('I\'m Maria Goeppert Mayer. Some nuclei are <strong>extra stable</strong>, and nobody knew why. My idea: inside the nucleus, protons sit in <strong>shells</strong>, like rings of seats. Add protons and watch what happens when a shell fills up.');
+  ui.say('I\'m Maria Goeppert Mayer. You know <strong>electrons</strong> fill shells around the atom; that\'s what builds the periodic table. My idea: protons and neutrons <strong>also</strong> fill shells, but <strong>inside the nucleus</strong>, and those shells fill at <strong>different numbers</strong>. Add protons and watch.');
   ui.controls(`<button class="btn" id="mAdd">Add a proton</button><button class="btn ghost" id="mFill">Fill this shell</button>`);
   $('#mAdd').onclick = () => add(1);
   $('#mFill').onclick = () => { if (p >= 28) return; const st = state(p); add(CAP[st.s] - st.inNow); };
@@ -1691,13 +1691,13 @@ function mkMayer() {
       drops.push({ i: p, t: -k * .08 }); p++;
       const si = MAG.indexOf(p);
       if (si >= 0) {
-        banner = { txt: `Shell ${si + 1} full at ${p}!`, t: 2.2 };
+        banner = { txt: `Nuclear shell ${si + 1} full at ${p}!`, t: 2.2 };
         ui.text(si, `Fill shell ${si + 1}: full at ${p}`); ui.check(si); ui.cheer();
         const lines = {
-          2: 'Shell 1 is full with <strong>2</strong> protons, like <strong>helium</strong>. See how it stopped wobbling? A full shell is calm and stable.',
-          8: 'Shell 2 full at <strong>8</strong>: <strong>oxygen</strong>. Calm again!',
-          20: 'Shell 3 full at <strong>20</strong>: <strong>calcium</strong>. Stable again.',
-          28: 'Full at <strong>28</strong>: <strong>nickel</strong>. These special numbers (2, 8, 20, 28, and more) are called <strong>magic numbers</strong>. Neutrons fill their own shells the same way.' };
+          2: 'Nuclear shell 1 is full with <strong>2</strong> protons: <strong>helium</strong>. See how it stopped wobbling? Helium is special: 2 fills the first shell for <strong>both</strong> electrons and the nucleus.',
+          8: 'Nuclear shell 2 is full at <strong>8</strong>: <strong>oxygen</strong>. Careful! On the periodic table oxygen is <strong>not</strong> a noble gas; its electrons are not in a full shell. But its <strong>nucleus</strong> is extra stable. Look at the comparison below.',
+          20: 'Full at <strong>20</strong>: <strong>calcium</strong>. Calcium the element reacts easily, yet its nucleus is very stable. Electron shells and nuclear shells are two different things.',
+          28: 'Full at <strong>28</strong>: <strong>nickel</strong>. These nuclear <strong>magic numbers</strong> (2, 8, 20, 28, 50, 82, 126) are different from the periodic table\'s (2, 10, 18, 36). Neutrons fill their own nuclear shells at the same magic numbers.' };
         ui.say(lines[p]);
         if (p === 28) { ui.controls(`<button class="btn go" id="mNext">Next: which is more stable? →</button>`); $('#mNext').onclick = startB; }
         return;
@@ -1711,7 +1711,7 @@ function mkMayer() {
   function startB() {
     stage = 1; rounds = shuffle(PAIRS.slice()).map(r => ({ r, magicLeft: Math.random() < .5 })); ri = 0; right = 0; answered = null;
     ui.tasks([`Pick the more stable nucleus (0/${GOAL})`]);
-    ui.say('Your turn to be the scientist. Two nuclei. <strong>Tap the one that\'s more stable.</strong> Look at the outer shell: is it full, or does it have empty seats or a lonely proton?');
+    ui.say('Your turn to be the scientist. Two nuclei. <strong>Tap the one whose nucleus is more stable.</strong> This is about the nucleus holding together, not how the element reacts in chemistry. Look at the outer nuclear shell: full, or empty seats or a lonely proton?');
     ui.controls('');
   }
   function pick(left) {
@@ -1739,6 +1739,15 @@ function mkMayer() {
     draw(ctx, t) {
       if (stage === 0) {
         nucleus(ctx, CX, CY, p, 1, t, { drops, all: true });
+        T(ctx, 'INSIDE THE NUCLEUS', CX - 168, 92, { size: 12, f: MONO, c: C.soft });
+        // the key comparison: nuclear shells vs. the electron shells behind the periodic table
+        const row = (y, label, nums, syms, got, col) => {
+          T(ctx, label, 205, y, { size: 14, w: 700 });
+          nums.forEach((m, i) => { const x = 452 + i * 82, on = got(m); box(ctx, x - 36, y - 12, 72, 24, 12, on ? col : null, on ? col : C.line, 1.5); T(ctx, `${m} ${syms[i]}`, x, y + 1, { size: 13, f: MONO, a: 'center', w: 700, c: on ? C.card : C.soft }); });
+        };
+        box(ctx, 190, 446, 600, 64, 8, C.card, C.line, 1.5);
+        row(464, 'Nucleus (Mayer)', [2, 8, 20, 28], ['He', 'O', 'Ca', 'Ni'], m => p >= m, C.ok);
+        row(492, 'Electrons (periodic table)', [2, 10, 18, 36], ['He', 'Ne', 'Ar', 'Kr'], m => p >= m, C.minus);
         stick(ctx, 105, 500, 1.5, Object.assign({}, PEOPLE.mayer, { face: 1, aR: 2.3, bR: .2, cheer: now() < cheerUntil ? 1 : 0 }), t);
         // right panel: count, a simple stability meter, and the shells found so far
         T(ctx, 'protons', 700, 80, { size: 16, a: 'center', c: C.soft });
@@ -1748,9 +1757,9 @@ function mkMayer() {
         box(ctx, 625, 196, 150, 18, 9, C.card, C.ink, 2);
         if (calm) box(ctx, 627, 198, 146 * calm, 14, 7, st.full ? C.ok : C.gold);
         T(ctx, 'wobbly', 625, 230, { size: 13, c: C.soft }); T(ctx, 'rock solid', 775, 230, { size: 13, a: 'right', c: C.soft });
-        T(ctx, 'Full shells', 700, 286, { size: 16, a: 'center', c: C.soft });
+        T(ctx, 'Full nuclear shells', 700, 286, { size: 16, a: 'center', c: C.soft });
         MAG4.forEach((m, i) => { const got = p >= m, y = 318 + i * 34; box(ctx, 630, y - 14, 140, 28, 14, got ? C.ok : null, got ? C.ok : C.line, 2); T(ctx, got ? `${m} · ${NAME[m]}` : '?', 700, y + 1, { size: 16, a: 'center', w: 700, c: got ? C.card : C.soft }); });
-        if (p === 0) T(ctx, 'Tap anywhere to add a proton', CX, 488, { size: 18, a: 'center', c: C.soft });
+        if (p === 0 && !banner) T(ctx, 'Tap anywhere to add a proton', CX, 50, { size: 18, a: 'center', c: C.soft });
         if (banner) { const a = Math.min(1, banner.t * 2); ctx.save(); ctx.globalAlpha = a; ctx.translate(CX, 50); ctx.rotate(-.04); box(ctx, -150, -26, 300, 52, 10, C.hl, C.ink, 2.5); T(ctx, banner.txt, 0, 2, { size: 26, w: 800, f: DISP, a: 'center', c: C.hlink }); ctx.restore(); }
       } else {
         const R = rounds[ri % rounds.length], [mn, mName, on, oName] = R.r;
@@ -1758,7 +1767,8 @@ function mkMayer() {
         // same scale for both nuclei, sized so the bigger one fits its card
         const outer = n => { const st = state(n); return RAD[st.full ? MAG.indexOf(n) : st.s]; };
         const kPair = Math.min(.72, 122 / Math.max(outer(mn), outer(on)));
-        T(ctx, 'Which nucleus is more stable?', 400, 34, { size: 24, w: 800, f: DISP, a: 'center' });
+        T(ctx, 'Which nucleus is more stable?', 400, 30, { size: 24, w: 800, f: DISP, a: 'center' });
+        T(ctx, 'nuclear shells, not electron shells', 400, 52, { size: 13, f: MONO, a: 'center', c: C.soft });
         T(ctx, `${Math.min(right, GOAL)} / ${GOAL}`, 770, 34, { size: 16, f: MONO, a: 'right', c: C.soft });
         [[L, 240, true], [Rt, 600, false]].forEach(([[n, name], x, isLeft]) => {
           const chosenWrong = answered && !answered.ok && shakeT > 0 && isLeft !== R.magicLeft;
