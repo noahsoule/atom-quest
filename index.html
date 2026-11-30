@@ -965,10 +965,10 @@ function mkDalton() {
    LEVEL 3 · THOMSON · steer the cathode ray
    ========================================================= */
 function mkThomson() {
-  const SY = 262, TG = [-46, 40, -62];
-  let V = 0, tgt = 0, hold = 0, dots = [], spawn = 0, sawUp = false, sawDown = false, metal = 'copper', metals = new Set(['copper']), drag = null, finished = false, toldMetal = false;
-  ui.tasks(['Hit all 3 targets on the glowing screen (0/3)', 'Watch which plate the beam bends toward', 'Change the cathode metal and test again']);
-  ui.say('I\'m J. J. Thomson. This glass tube has almost no air inside. A beam called a <strong>cathode ray</strong> shoots from the metal on the left. Charge the two plates to <strong>steer the beam</strong> onto the targets.');
+  const SY = 262, TG = [-46, 40, -62], X0 = 91, X1 = 720; // rays leave the cathode at X0 and hit the anode target at X1
+  let V = 0, tgt = 0, hold = 0, front = X0, dots = [], spawn = 0, sawUp = false, sawDown = false, metal = 'copper', metals = new Set(['copper']), drag = null, finished = false, toldMetal = false;
+  ui.tasks(['Hit all 3 targets on the anode (0/3)', 'Watch which plate the beam bends toward', 'Change the cathode metal and test again']);
+  ui.say('I\'m J. J. Thomson. This glass tube has almost no air inside. A beam called a <strong>cathode ray</strong> shoots from the <strong>cathode (−)</strong> on the left to the <strong>anode target (+)</strong> on the right. Charge the two plates to <strong>steer the beam</strong> onto the targets.');
   ui.controls(`<label class="rng" for="tv">Plate voltage <input type="range" id="tv" min="-100" max="100" value="0"><small id="tvOut">0 V</small></label>`);
   const tv = $('#tv');
   // cathode metal buttons drawn in the game area; each metal has its own real-world color
@@ -977,20 +977,21 @@ function mkThomson() {
   const metalColor = m => METALS.find(x => x[0] === m)[1];
   const setV = v => { V = clamp(v, -1, 1); tv.value = Math.round(V * 100); $('#tvOut').textContent = (V > 0 ? 'top +' : V < 0 ? 'top −' : '0') + (V ? ' ' + Math.abs(Math.round(V * 2000)) + ' V' : ' V'); };
   tv.oninput = () => setV(tv.value / 100);
-  function pickMetal(m) { if (m === metal) return; metal = m; metals.add(metal); if (metals.size >= 2 && !ui.isDone(2)) { ui.check(2); ui.say(`Same beam, same bend with ${metal}! Whatever these particles are, <strong>every kind of atom</strong> has them.`); checkDone(); } else if (metals.size > 2) ui.say(`${metal[0].toUpperCase() + metal.slice(1)}: still the same beam. Electrons are in every atom.`); }
+  function pickMetal(m) { if (m === metal) return; metal = m; front = X0; dots = []; hold = 0; metals.add(metal); if (metals.size >= 2 && !ui.isDone(2)) { ui.check(2); ui.say(`Same beam, same bend with ${metal}! Whatever these particles are, <strong>every kind of atom</strong> has them.`); checkDone(); } else if (metals.size > 2) ui.say(`${metal[0].toUpperCase() + metal.slice(1)}: still the same beam. Electrons are in every atom.`); }
   setV(0);
   function beamY(x) { const a = 70 * V / 92400; if (x < 320) return SY; if (x < 460) return SY - a * (x - 320) ** 2; return SY - a * 19600 - 2 * a * 140 * (x - 460); }
-  function checkDone() { if (!finished && ui.isDone(0) && ui.isDone(1) && ui.isDone(2)) { finished = true; ui.finishLater('Explain the results', 900); } }
+  function checkDone() { if (!finished && ui.isDone(0) && ui.isDone(1) && ui.isDone(2)) { finished = true; ui.finishLater('Explain the results', 2200); } }
   return {
     update(dt) {
-      spawn += dt; while (spawn > .03) { spawn -= .03; dots.push({ x: 200 + rand(0, 6) }); }
-      dots.forEach(d => d.x += 480 * dt); dots = dots.filter(d => d.x < 722);
+      front = Math.min(X1, front + 480 * dt);
+      dots.forEach(d => d.x += 480 * dt); dots = dots.filter(d => d.x < X1);
+      spawn += dt; while (spawn > .07) { spawn -= .07; dots.push({ x: X0 }); }
       if (V > .3) sawUp = true; if (V < -.3) sawDown = true;
       if (sawUp && sawDown && !ui.isDone(1)) { ui.check(1); ui.say('Every time, the beam bends <strong>toward the + plate</strong> and away from the − plate. Remember: opposite charges attract.'); checkDone(); }
       if (tgt < 3) {
-        if (Math.abs(beamY(720) - (SY + TG[tgt])) < 6) hold += dt; else hold = Math.max(0, hold - dt * 2);
+        if (front >= X1 && Math.abs(beamY(X1) - (SY + TG[tgt])) < 6) hold += dt; else hold = Math.max(0, hold - dt * 2);
         if (hold > .6) {
-          tgt++; hold = 0; ui.text(0, `Hit all 3 targets on the glowing screen (${tgt}/3)`); ui.cheer();
+          tgt++; hold = 0; ui.text(0, `Hit all 3 targets on the anode (${tgt}/3)`); ui.cheer();
           if (tgt === 3) { ui.check(0); if (!ui.isDone(2) && !toldMetal) { toldMetal = true; ui.say('Nice steering! Now <strong>tap a different metal</strong> at the top. Does a different metal make a different beam?'); } checkDone(); }
         }
       }
@@ -1005,27 +1006,27 @@ function mkThomson() {
         T(ctx, m, x + 32, MB.y + MB.h / 2 + 1, { size: 16, w: on ? 800 : 500, c: on ? C.hlink : C.ink });
       });
       T(ctx, 'deflecting plates', 390, 132, { size: 16, a: 'center', c: C.soft });
-      T(ctx, 'glowing screen', 712, 132, { size: 16, a: 'center', c: C.soft });
-      box(ctx, 50, 150, 700, 224, 110, null, C.soft, 3);
-      withA(ctx, .06, () => box(ctx, 50, 150, 700, 224, 110, C.minus));
+      T(ctx, 'anode target', 712, 132, { size: 16, a: 'center', c: C.soft });
+      box(ctx, 50, 150, 700, 224, 36, null, C.soft, 3);
+      withA(ctx, .06, () => box(ctx, 50, 150, 700, 224, 36, C.minus));
       // cathode & anode
       box(ctx, 75, 212, 16, 100, 3, metalColor(metal), C.ink, 2); T(ctx, '−', 64, 200, { size: 26, w: 700, f: UIF, c: C.minus, a: 'center' });
-      box(ctx, 196, 202, 8, 52, 2, C.soft); box(ctx, 196, 270, 8, 52, 2, C.soft); T(ctx, '+', 214, 196, { size: 22, w: 700, f: UIF, c: C.plus, a: 'center' });
-      T(ctx, 'cathode', 84, 336, { size: 14, a: 'center' }); T(ctx, metal, 84, 354, { size: 13, a: 'center', c: C.soft }); T(ctx, 'anode', 200, 344, { size: 14, a: 'center', c: C.soft });
+      box(ctx, 732, 166, 8, 192, 2, C.soft, C.ink, 1.5); T(ctx, '+', 770, 262, { size: 26, w: 700, f: UIF, c: C.plus, a: 'center' });
+      T(ctx, 'cathode', 84, 336, { size: 14, a: 'center' }); T(ctx, metal, 84, 354, { size: 13, a: 'center', c: C.soft });
       // plates
       const topC = V > .02 ? C.plus : V < -.02 ? C.minus : C.neutral, botC = V > .02 ? C.minus : V < -.02 ? C.plus : C.neutral;
       box(ctx, 320, 188, 140, 9, 2, topC, C.ink, 1.5); box(ctx, 320, 327, 140, 9, 2, botC, C.ink, 1.5);
       if (Math.abs(V) > .02) for (let i = 0; i < 6; i++) { const x = 332 + i * 23; T(ctx, V > 0 ? '+' : '−', x, 176, { size: 18, w: 700, f: UIF, c: topC, a: 'center' }); T(ctx, V > 0 ? '−' : '+', x, 350, { size: 18, w: 700, f: UIF, c: botC, a: 'center' }); }
       // beam
-      ctx.beginPath(); for (let x = 204; x <= 720; x += 4) { const y = beamY(x); x === 204 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.beginPath(); ctx.moveTo(X0, SY); for (let x = X0; x < front; x += 4) ctx.lineTo(x, beamY(x)); ctx.lineTo(front, beamY(front));
       withA(ctx, .22, () => { ctx.strokeStyle = C.minus; ctx.lineWidth = 12; ctx.stroke(); });
       ctx.strokeStyle = C.minus; ctx.lineWidth = 2.5; ctx.stroke();
-      dots.forEach(d => dot(ctx, d.x, beamY(d.x), 2.6, C.minus));
+      dots.forEach(d => dot(ctx, d.x, beamY(d.x), 5, C.minus, C.card, 1.5));
       // screen
       withA(ctx, .3, () => box(ctx, 720, 166, 12, 192, 3, C.ok)); box(ctx, 720, 166, 12, 192, 3, null, C.ok, 2);
-      const by = beamY(720);
-      const g = ctx.createRadialGradient(726, by, 0, 726, by, 22); g.addColorStop(0, C.ok); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(726, by, 22, 0, TAU); ctx.fill();
+      const by = beamY(X1);
+      if (front >= X1) { const g = ctx.createRadialGradient(726, by, 0, 726, by, 22); g.addColorStop(0, C.ok); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(726, by, 22, 0, TAU); ctx.fill(); }
       // target
       if (tgt < 3) {
         const ty = SY + TG[tgt];
